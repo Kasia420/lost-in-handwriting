@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="en" data-direction="orbit">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lost in Handwriting · our MNIST network</title>
+    <meta name="description" content="A distortion lab for the class neural network (784 → 64 → 10, MNIST): the same digit clean and slightly distorted, and what the network makes of it." />
+    <meta name="theme-color" content="#0a0a0a" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..600&family=Space+Grotesk:wght@300..700&display=swap" />
+    <!-- Built from page_template.html by build_page.py. Look: the Lost in Translation "Orbit" style, as on my thesis pilot page. -->
+    <style>
+:root {
+  --en: #3987e5;
+  --pl: #d95926;
+  --native: var(--en);   /* blue = the clean digit (native English on the thesis pages) */
+  --learner: var(--pl);  /* orange = the distorted digit (learner English) */
+  --pos: #199e70;        /* weights that push a neuron up */
+  --neg: #9b6fd6;        /* weights that push it down */
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --line: #262626;
+  --text: #f2f2f2;
+  --text-2: #b8b8b8;
+  --text-3: #8a8a8a;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --radius-m: 10px;
+  --radius-l: 14px;
+  --radius-pill: 999px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--surface); scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--text-2); font: 400 16px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; color: var(--text); font-weight: 600; text-wrap: balance; }
+p { margin: 0 0 1em; text-wrap: pretty; }
+a { color: var(--text); text-underline-offset: 3px; }
+button, input { font: inherit; color: inherit; }
+canvas { display: block; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 2px; }
+[hidden] { display: none !important; }
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 100; pointer-events: none; opacity: 0.05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.container { max-width: 1200px; margin: 0 auto; padding: 0 var(--gutter); }
+.display { font-family: var(--font-display); font-weight: 300; text-transform: uppercase; letter-spacing: 0.04em; line-height: 0.95; color: var(--text); }
+.label { font: 500 12px/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--text-3); }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.key--clean { background: var(--native); }
+.key--typo { background: var(--learner); }
+
+/* nav */
+.nav {
+  position: fixed; inset: 0 0 auto; z-index: 60; display: flex; align-items: center; gap: 16px;
+  padding: 12px var(--gutter); background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.nav__brand { flex: 1; color: var(--text); font: 500 12px/1 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
+.nav__links { display: flex; align-items: center; gap: 2px; }
+.nav__link {
+  padding: 8px 10px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-2);
+  font: 500 11px/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; cursor: pointer;
+}
+.nav__link:hover { color: var(--text); }
+.nav__lang { min-width: 3.2em; border: 1px solid var(--line); }
+@media (max-width: 820px) { .nav__links .nav__link:not(.nav__lang) { display: none; } }
+
+/* buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid var(--text); border-radius: var(--radius-pill);
+  background: var(--text); color: var(--surface); font: 500 12px/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase;
+  text-decoration: none; cursor: pointer; transition: transform 200ms var(--ease-out);
+}
+.btn:hover { transform: translateY(-1px); }
+.btn--ghost { background: transparent; color: var(--text); }
+.btn--small { padding: 7px 12px; font-size: 11px; }
+
+/* hero */
+.hero { position: relative; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; overflow: clip; border-bottom: 1px solid var(--line); }
+.hero__bg {
+  position: absolute; inset: -12%; pointer-events: none;
+  background: radial-gradient(36% 44% at 28% 44%, color-mix(in srgb, var(--en) 30%, transparent), transparent 70%),
+              radial-gradient(36% 44% at 72% 58%, color-mix(in srgb, var(--pl) 26%, transparent), transparent 70%);
+  filter: blur(24px); animation: drift 22s ease-in-out infinite alternate;
+}
+@keyframes drift { from { transform: translate3d(-2%, -1%, 0); } to { transform: translate3d(2%, 1.5%, 0) scale(1.06); } }
+.hero__inner { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 112px 72px; width: 100%; min-width: 0; }
+.hero__title { font-size: clamp(36px, 9vw, 128px); max-width: 12ch; }
+.hero__q { max-width: 34ch; margin: 0; color: var(--text); font: 300 clamp(22px, 2.4vw, 32px)/1.25 var(--font-display); }
+.hero__lead { max-width: 62ch; font-size: clamp(16px, 1.4vw, 19px); text-align: justify; hyphens: auto; }
+.hero__pair { display: flex; flex-wrap: wrap; gap: 16px; }
+.hcard { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; min-width: 260px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-m); background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
+.hcard canvas { width: 84px; height: 84px; image-rendering: pixelated; border-radius: 4px; }
+.hcard--clean canvas { box-shadow: 0 0 0 2px var(--native); }
+.hcard--typo canvas { box-shadow: 0 0 0 2px var(--learner); }
+.hcard__says { color: var(--text); font: 500 20px/1.3 var(--font-display); }
+.hcard__says b { font-weight: 700; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; max-width: 980px; }
+.stat { display: grid; gap: 6px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-l); background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
+.stat__v { color: var(--text); font: 600 32px/1 var(--font-display); letter-spacing: -0.02em; }
+.stat__s { font-size: 13px; color: var(--text-3); }
+
+/* chapters */
+.chapter { position: relative; padding: clamp(80px, 12vh, 140px) 0; border-top: 1px solid var(--line); }
+.chapter:first-of-type { border-top: 0; }
+.chapter__head { display: flex; align-items: baseline; gap: 24px; margin-bottom: 40px; }
+.chapter__no { flex: none; color: var(--text-3); font: 400 14px/1 var(--font-mono); letter-spacing: 0.1em; }
+.chapter__title { font-size: clamp(36px, 6vw, 88px); }
+.claim { margin: 0 0 20px; max-width: 28ch; color: var(--text); font: 300 clamp(26px, 3.2vw, 44px)/1.12 var(--font-display); letter-spacing: -0.01em; }
+.lead { max-width: 66ch; font-size: clamp(16px, 1.4vw, 19px); line-height: 1.6; text-align: justify; hyphens: auto; }
+.note { max-width: 78ch; margin-top: 16px; font-size: 14px; color: var(--text-3); }
+.panel { margin-top: 40px; padding: clamp(16px, 2.6vw, 30px); border: 1px solid var(--line); border-radius: var(--radius-l); background: color-mix(in srgb, var(--surface-2) 78%, transparent); }
+.subhead { margin: 0 0 14px; color: var(--text); font: 600 17px/1.3 var(--font-body); }
+
+/* lab */
+.lab { display: grid; gap: 32px; }
+@media (min-width: 1100px) { .lab { grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1.25fr); } }
+.lab > div { min-width: 0; }
+.hint { font-size: 14px; color: var(--text-3); margin-bottom: 10px; }
+.drawwrap { position: relative; width: 100%; max-width: 300px; }
+#pad { width: 100%; aspect-ratio: 1; background: #000; border: 1px solid var(--line); border-radius: var(--radius-m); touch-action: none; cursor: crosshair; }
+.pad__empty { position: absolute; inset: 0; display: grid; place-content: center; color: var(--text-3); font: 500 13px var(--font-mono); pointer-events: none; text-align: center; padding: 20px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-width: 300px; margin-top: 8px; }
+.thumb { padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #000; cursor: pointer; overflow: hidden; }
+.thumb canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
+.thumb[aria-pressed='true'] { border-color: var(--text); }
+.sliders { display: grid; gap: 14px; }
+.sl { display: grid; gap: 4px; }
+.sl__top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--text); }
+.sl__top output { font: 500 13px var(--font-mono); color: var(--text-3); }
+.sl.is-on .sl__top output { color: var(--learner); }
+/* range: neutral track with a tick at 0; the thumb turns orange only when the typo is on */
+.sl input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer; }
+.sl input[type='range']::-webkit-slider-runnable-track { height: 2px; background: var(--line); border-radius: 2px; }
+.sl input[type='range']::-moz-range-track { height: 2px; background: var(--line); border-radius: 2px; }
+.sl input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -7px; border-radius: 50%; background: var(--text); border: 2px solid var(--surface); }
+.sl input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--text); border: 2px solid var(--surface); }
+.sl.is-on input[type='range']::-webkit-slider-thumb { background: var(--learner); }
+.sl.is-on input[type='range']::-moz-range-thumb { background: var(--learner); }
+.typocount { font: 500 12px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pair figure { margin: 0; display: grid; gap: 8px; }
+.pair figcaption { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.px { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; background: #000; }
+.px--clean { box-shadow: 0 0 0 2px var(--native); }
+.px--typo { box-shadow: 0 0 0 2px var(--learner); }
+.verdict { min-height: 3.2em; margin: 18px 0 10px; color: var(--text); font: 400 clamp(18px, 1.7vw, 22px)/1.4 var(--font-display); }
+.verdict b { font-weight: 700; }
+.verdict small { display: block; margin-top: 4px; font: 400 14px var(--font-body); color: var(--text-3); }
+.bars { display: grid; gap: 5px; }
+.bar { display: grid; grid-template-columns: 18px 1fr 92px; gap: 10px; align-items: center; font: 500 13px var(--font-mono); }
+.bar__d { color: var(--text-3); text-align: center; }
+.bar.is-top .bar__d { color: var(--text); }
+.bar__tracks { display: grid; gap: 2px; }
+.bar__t { height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar__t span { display: block; height: 100%; border-radius: 4px; transition: width 160ms; }
+.bar__t--clean span { background: var(--native); }
+.bar__t--typo span { background: var(--learner); }
+.bar__v { display: flex; justify-content: flex-end; gap: 8px; color: var(--text-3); font-size: 12px; }
+.bar__v .c { color: var(--native); } .bar__v .t { color: var(--learner); }
+
+/* inside */
+.inside { display: grid; gap: 32px; }
+@media (min-width: 1000px) { .inside { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+.grids { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-content: start; }
+.grid8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.nrn { aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); cursor: pointer; }
+.nrn.is-sel { outline: 2px solid var(--text); outline-offset: 1px; }
+.grids .label { margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
+.ndetail { display: grid; gap: 12px; }
+.ntitle { color: var(--text); font: 600 18px/1.3 var(--font-body); }
+.ntitle small { font-weight: 400; color: var(--text-3); font-size: 14px; }
+.maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.maps figure { margin: 0; display: grid; gap: 6px; align-content: start; }
+.maps figcaption { font-size: 13px; color: var(--text-2); line-height: 1.35; }
+.maps figcaption b { display: block; font: 500 15px var(--font-mono); color: var(--text); }
+.map { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; background: var(--surface-2); }
+.map--clean { box-shadow: 0 0 0 2px var(--native); }
+.map--typo { box-shadow: 0 0 0 2px var(--learner); }
+.wlegend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-3); }
+.wlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+/* charts */
+.multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.mchart { display: grid; gap: 4px; }
+.mchart__t { display: flex; justify-content: space-between; gap: 8px; color: var(--text); font: 600 15px/1.3 var(--font-body); }
+.mchart__t small { font: 500 12px var(--font-mono); color: var(--text-3); }
+.mchart__c { font: 400 12px var(--font-mono); color: var(--text-3); }
+.mchart svg { width: 100%; height: auto; overflow: visible; }
+svg .grid line { stroke: var(--line); shape-rendering: crispEdges; }
+svg text { font: 400 10px var(--font-mono); fill: var(--text-3); }
+.status { font: 500 13px var(--font-mono); color: var(--text-3); margin-bottom: 16px; }
+.progress { height: 2px; background: var(--line); margin-bottom: 18px; overflow: hidden; border-radius: 2px; }
+.progress span { display: block; height: 100%; width: 0; background: var(--text); transition: width 120ms; }
+.density { max-width: 640px; }
+
+/* lessons + footer */
+.lessons { display: grid; gap: 18px; max-width: 72ch; margin: 0; padding: 0; list-style: none; counter-reset: l; }
+.lessons li { position: relative; padding-left: 48px; font-size: 18px; line-height: 1.65; text-align: justify; hyphens: auto; }
+.lessons li::before { counter-increment: l; content: '0' counter(l); position: absolute; left: 0; top: 4px; font: 400 13px var(--font-mono); color: var(--text-3); }
+.lessons strong { color: var(--text); }
+.footer { padding: 72px 0 96px; border-top: 1px solid var(--line); font-size: 15px; }
+.footer .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.footer .cols > div, .inside > div { min-width: 0; }
+@media (min-width: 1000px) { .footer .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.footer p { text-align: justify; hyphens: auto; }
+.footer strong { color: var(--text); }
+pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #050505; color: var(--text); font: 400 12.5px/1.55 var(--font-mono); }
+.using { font: 500 13px var(--font-mono); color: var(--text-3); margin-top: 10px; }
+.using.is-err { color: #e0605a; }
+.sign { margin-top: 48px; font: 500 12px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+@media (prefers-reduced-motion: reduce) { .hero__bg { animation: none; } * { transition: none !important; } }
+    </style>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="nav__brand" href="#top" data-t="title">Lost in Handwriting</a>
+      <nav class="nav__links" aria-label="Sections">
+        <a class="nav__link" href="#lab" data-t="navLab">Lab</a>
+        <a class="nav__link" href="#inside" data-t="navInside">Inside</a>
+        <a class="nav__link" href="#break" data-t="navBreak">Breaking point</a>
+        <a class="nav__link" href="#test" data-t="navTest">1,000 digits</a>
+        <a class="nav__link" href="#lessons" data-t="navLearn">Lessons</a>
+        <button class="nav__link nav__lang" type="button" id="lang">PL</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" id="top">
+        <div class="hero__bg" aria-hidden="true"></div>
+        <div class="container hero__inner">
+          <span class="label" data-t="kicker">2MA LMT · Artificial Intelligence · Classes 7–8</span>
+          <h1 class="display hero__title" data-t="title">Lost in Handwriting</h1>
+          <p class="hero__q" data-t="heroQ"></p>
+          <p class="hero__lead" data-t="heroLead"></p>
+          <div class="hero__pair">
+            <div class="hcard hcard--clean"><canvas id="h-clean" width="28" height="28"></canvas><div><div class="label" data-t="clean">Clean</div><div class="hcard__says" id="h-clean-says">…</div></div></div>
+            <div class="hcard hcard--typo"><canvas id="h-typo" width="28" height="28"></canvas><div><div class="label" id="h-typo-label">…</div><div class="hcard__says" id="h-typo-says">…</div></div></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="stat__v">784 → 64 → 10</span><span class="stat__s" data-t="statArchSub"></span></div>
+            <div class="stat"><span class="stat__v" id="st-params">50,890</span><span class="stat__s" data-t="statParamsSub"></span></div>
+            <div class="stat"><span class="stat__v" id="st-acc">…</span><span class="stat__s" data-t="statAccSub"></span></div>
+          </div>
+          <div><a class="btn" href="#lab" data-t="heroGo">Open the lab</a></div>
+        </div>
+      </section>
+
+      <section class="chapter" id="lab">
+        <div class="container">
+          <header class="chapter__head"><span class="chapter__no">01</span><h2 class="display chapter__title" data-t="ch1">The lab</h2></header>
+          <p class="claim" data-t="claim1"></p>
+          <p class="lead" data-t="lead1"></p>
+          <div class="panel lab">
+            <div>
+              <h3 class="subhead" data-t="s1"></h3>
+              <div class="drawwrap">
+                <canvas id="pad" width="280" height="280" aria-label="Drawing area"></canvas>
+                <div class="pad__empty" id="pad-empty" data-t="padEmpty"></div>
+              </div>
+              <div class="row"><button class="btn btn--ghost btn--small" type="button" id="clear" data-t="clear">Clear</button></div>
+              <p class="hint" style="margin-top:16px" data-t="s1hint"></p>
+              <div class="thumbs" id="thumbs"></div>
+              <div class="row"><button class="btn btn--ghost btn--small" type="button" id="other" data-t="other">Other examples</button></div>
+            </div>
+            <div>
+              <h3 class="subhead" data-t="s2"></h3>
+              <div class="sliders" id="sliders"></div>
+              <div class="row" style="margin-top:18px"><button class="btn btn--ghost btn--small" type="button" id="reset" data-t="reset">Remove all distortions</button><span class="typocount" id="typocount"></span></div>
+            </div>
+            <div>
+              <h3 class="subhead" data-t="s3"></h3>
+              <div class="pair">
+                <figure><canvas class="px px--clean" id="img-clean" width="28" height="28"></canvas><figcaption><i class="key key--clean"></i><span data-t="clean">Clean</span></figcaption></figure>
+                <figure><canvas class="px px--typo" id="img-typo" width="28" height="28"></canvas><figcaption><i class="key key--typo"></i><span data-t="typoed">Distorted</span></figcaption></figure>
+              </div>
+              <p class="note" style="margin-top:10px" data-t="sees"></p>
+              <p class="verdict" id="verdict" aria-live="polite"></p>
+              <div class="label" style="margin-bottom:8px" data-t="probs"></div>
+              <div class="bars" id="bars"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="inside">
+        <div class="container">
+          <header class="chapter__head"><span class="chapter__no">02</span><h2 class="display chapter__title" data-t="ch2">Inside</h2></header>
+          <p class="claim" data-t="claim2"></p>
+          <p class="lead" data-t="lead2"></p>
+          <div class="panel inside">
+            <div>
+              <div class="grids">
+                <div><div class="label"><i class="key key--clean"></i><span data-t="gridClean"></span></div><div class="grid8" id="g-clean"></div></div>
+                <div><div class="label"><i class="key key--typo"></i><span data-t="gridTypo"></span></div><div class="grid8" id="g-typo"></div></div>
+              </div>
+              <p class="note" id="changed"></p>
+            </div>
+            <div class="ndetail">
+              <div class="ntitle" id="n-title"></div>
+              <div class="maps">
+                <figure><canvas class="map" id="m-w" width="28" height="28"></canvas><figcaption><b data-t="nW"></b><span data-t="nWsub"></span></figcaption></figure>
+                <figure><canvas class="map map--clean" id="m-c" width="28" height="28"></canvas><figcaption><b data-t="nC"></b><span id="n-c"></span></figcaption></figure>
+                <figure><canvas class="map map--typo" id="m-t" width="28" height="28"></canvas><figcaption><b data-t="nT"></b><span id="n-t"></span></figcaption></figure>
+              </div>
+              <div class="wlegend"><span><i class="sw" style="background:var(--pos)"></i><span data-t="legPos"></span></span><span><i class="sw" style="background:var(--neg)"></i><span data-t="legNeg"></span></span></div>
+              <p class="note" id="n-votes" style="margin-top:0"></p>
+              <div><button class="btn btn--ghost btn--small" type="button" id="n-auto" hidden data-t="nBackAuto"></button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="break">
+        <div class="container">
+          <header class="chapter__head"><span class="chapter__no">03</span><h2 class="display chapter__title" data-t="ch3">Breaking point</h2></header>
+          <p class="claim" id="claim3"></p>
+          <p class="lead" id="lead3"></p>
+          <div class="panel"><div class="multiples" id="spark"></div></div>
+        </div>
+      </section>
+
+      <section class="chapter" id="test">
+        <div class="container">
+          <header class="chapter__head"><span class="chapter__no">04</span><h2 class="display chapter__title" data-t="ch4">1,000 digits</h2></header>
+          <p class="claim" data-t="claim4"></p>
+          <p class="lead" data-t="lead4"></p>
+          <div class="panel">
+            <div class="progress" id="t-prog"><span></span></div>
+            <p class="status" id="t-status"></p>
+            <div class="multiples" id="t-mult"></div>
+            <h3 class="subhead" style="margin-top:48px" data-t="dens"></h3>
+            <p class="lead" style="font-size:16px" data-t="densLead"></p>
+            <div class="density" id="t-dens"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="lessons">
+        <div class="container">
+          <header class="chapter__head"><span class="chapter__no">05</span><h2 class="display chapter__title" data-t="ch5">Lessons</h2></header>
+          <p class="claim" data-t="claim5"></p>
+          <ol class="lessons" id="lessons-list"></ol>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container cols">
+        <div>
+          <h3 class="subhead" data-t="howTitle"></h3>
+          <p id="how"></p>
+        </div>
+        <div>
+          <h3 class="subhead" data-t="colabTitle"></h3>
+          <p data-t="colabHow"></p>
+<pre><code># Export the trained network for the "Lost in Handwriting" page
+import json
+from google.colab import files
+W1, b1 = model.layers[0].get_weights()   # 784 x 64, 64
+W2, b2 = model.layers[1].get_weights()   # 64 x 10, 10
+with open('our_network.json', 'w') as f:
+    json.dump({'W1': W1.tolist(), 'b1': b1.tolist(),
+               'W2': W2.tolist(), 'b2': b2.tolist()}, f)
+files.download('our_network.json')</code></pre>
+          <label class="btn btn--ghost btn--small" style="cursor:pointer"><span data-t="load"></span><input type="file" id="wfile" accept=".json,application/json" hidden /></label>
+          <p class="using" id="using"></p>
+        </div>
+      </div>
+      <div class="container"><p class="sign" data-t="footer"></p></div>
+    </footer>
+
+    <noscript><p class="container">This page needs JavaScript: the network runs in your browser.</p></noscript>
+    <script type="application/octet-stream" id="b64-weights">__WEIGHTS_B64__</script>
+    <script type="application/octet-stream" id="b64-digits">__DIGITS_B64__</script>
+    <script type="application/json" id="meta">__META_JSON__</script>
+    <script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const META = JSON.parse($('#meta').textContent);
+
+  /* ---------------- texts (EN / PL) ---------------- */
+  const T = {
+    en: {
+      title: 'Lost in Handwriting', navLab: 'Lab', navInside: 'Inside', navBreak: 'Breaking point', navTest: '1,000 digits', navLearn: 'Lessons', langBtn: 'PL',
+      kicker: '2MA LMT · Artificial Intelligence · Classes 7–8',
+      heroQ: 'How small a distortion does it take before our network misreads a digit?',
+      heroLead: 'In my MA thesis I send chatbots the same message twice, once in native English and once with a learner error, and compare the answers. This page does the same to the small network from class: one digit in two versions: clean, and slightly distorted (moved, tilted, blurred…) in a way a person would still read correctly. You watch what the network does.',
+      heroTypo: 'Moved {n} px to the right', heroSays: 'Network: <b>{d}</b> ({p})', heroGo: 'Open the lab',
+      statArchSub: 'pixels in → hidden neurons (ReLU) → digits out (softmax)', statParamsSub: 'weights and biases, all learned from data', statAccSub: 'right on the 10,000 test digits it never saw in training',
+      ch1: 'The lab', claim1: 'One digit, two versions.',
+      lead1: 'Write a digit, then distort it a little. Blue is always the clean version and orange the distorted one, as native and learner English are on my thesis pages.',
+      s1: '1 · Write a digit', padEmpty: 'draw a digit here', clear: 'Clear', s1hint: 'Draw with the mouse or a finger, big and in the middle. Or take a real digit from the MNIST test set:', other: 'Other examples',
+      s2: '2 · Distort it', reset: 'Remove all distortions',
+      tshift: 'Move sideways', ttilt: 'Tilt', tpen: 'Pen width', tblur: 'Blur', tholes: 'Missing ink', tnoise: 'Stray ink',
+      n0: 'no distortions', n1: '1 distortion', nN: '{n} distortions',
+      s3: '3 · What the network says', clean: 'Clean', typoed: 'Distorted',
+      sees: 'What the network sees: 28 × 28 = 784 numbers from 0 (black) to 1 (white), exactly as in the notebook.',
+      probs: 'Probability of each digit (softmax)',
+      vEmpty: 'Draw a digit, or pick one, to start.',
+      vNoTypo: 'No distortions yet: the network reads a <b>{d}</b> ({p}). Now move a slider.',
+      vSame: 'Still a <b>{d}</b>. Confidence {p0} → {p1}.',
+      vWeak: 'Still a <b>{d}</b>, but much less sure: {p0} → {p1}.',
+      vFlip: 'The network changed its mind: <b>{d0}</b> → <b>{d1}</b> ({p1}).',
+      vWrong: 'Even the clean version is misread: this test digit is really a {t}.',
+      vTrue: 'True label (MNIST test set): {t}.',
+      ch2: 'Inside', claim2: 'One weight per pixel, and no idea of shape.',
+      lead2: 'Each of the 64 hidden neurons multiplies all 784 pixels by its own 784 weights and adds the results up; ReLU then turns anything negative into 0. A brighter square means the neuron fires harder. Click a square to see why it changed.',
+      gridClean: '64 hidden neurons · clean', gridTypo: '64 hidden neurons · distorted',
+      changed: 'Noticeable change in {n} of the 64 neurons.',
+      nTitle: 'Neuron {j}', nAuto: 'the one that changed most', nPicked: 'your pick', nBackAuto: 'Back to the most-changed neuron',
+      nW: 'Its 784 weights', nWsub: 'where ink pushes this neuron up or down', nC: 'Clean: ink × weights', nT: 'Distorted: ink × weights',
+      nSum: 'sum + bias = {s}<br>after ReLU: <b style="display:inline">{a}</b>',
+      legPos: 'positive weight: ink here makes it fire', legNeg: 'negative weight: ink here holds it back',
+      nVotes: 'When this neuron fires, it votes most for {pos} and most against {neg} (its weights to the 10 outputs).',
+      ch3: 'Breaking point', claim3: 'When does the network stop seeing a {d}?',
+      lead3: 'Each line moves one slider from end to end and keeps the others where they are now. Height: how sure the network is that this is a {d}. Orange dot: where the slider is now; blue dot: without that distortion.',
+      claim3none: 'When does the network stop seeing your digit?', lead3none: 'Draw a digit in the lab first.',
+      below: 'below 50% from {x}', never: 'never below 50%', pNow: 'now {p}',
+      ch4: '1,000 digits', claim4: 'Not just my handwriting.',
+      lead4: 'A drawing can simply be odd. So the page applies every distortion to 1,000 real test digits (100 of each) that the network never saw in training, and counts how many it still reads correctly. It runs in your browser, right now.',
+      running: 'Running on 1,000 test digits… {p}', ran: 'Done: {n} test images classified in {s} s. Without distortions: {a} correct.',
+      accBelow: 'below 50% from {x}', accNever: 'never below 50%', chance: 'chance',
+      dens: 'More distortions, more mistakes?',
+      densLead: 'Six mild distortions (2 px sideways, 20° tilt, pen +1, blur 1, 30% missing ink, 5% stray ink), then every combination of 1, 2 … 6 of them, averaged. The error-density items in my thesis do the same with 1–5 learner errors in one message.',
+      densX: 'number of distortions', correct: 'correct',
+      ch5: 'Lessons', claim5: 'What the distortions show.',
+      l1: '<strong>It sees positions, not shapes.</strong> Every hidden neuron has one weight for each pixel position. Move the same digit {x} pixels to the side and the ink lands on other weights: on the test digits, accuracy falls from {a0} to {ax}. A person would hardly notice.',
+      l2: '<strong>Not every distortion is equal.</strong> At the mild level, “{best}” costs almost nothing ({bestAcc} correct), while “{worst}” hurts most ({worstAcc}). It is the same question as in my thesis: do some kinds of error hurt more than others?',
+      l3: '<strong>Distortions add up.</strong> With one mild distortion the network still reads {a1} of the digits correctly on average; with all six, only {a6}.',
+      l4: '<strong>Big models are more forgiving.</strong> In my pilot, ChatGPT, Claude and Gemini followed instructions just as well in learner English as in native English. This network has 50,890 parameters and knows only the pixel positions it was trained on. Convolutional networks reuse the same weights at every position of the image, which is one reason they cope much better with a shifted digit.',
+      howTitle: 'How it was made',
+      how: '<strong>Network:</strong> the recipe from the class notebook (Keras: Dense 64 ReLU → Dense 10 softmax, categorical cross-entropy, Adam, batch 128, 20 epochs, 10% validation). <strong>Weights on this page:</strong> {src}. Everything runs in your browser; nothing is sent anywhere. Vibe-coded with AI help (Claude).',
+      howNumpy: 'trained with the same recipe in plain NumPy, {acc} correct on the 10,000 test digits',
+      howColab: 'loaded from a Colab run of the class notebook (our_network.json)',
+      colabTitle: 'Use the weights from your own Colab run',
+      colabHow: 'Add this cell at the end of the class notebook, run it, and load the downloaded file here. The page then uses exactly the network you trained.',
+      load: 'Load our_network.json', using: 'Now using: {src}', srcNumpy: 'NumPy replica of the class notebook', srcColab: 'your Colab run ({f})',
+      loadErr: 'That file does not look like our network (expected W1 784×64, b1 64, W2 64×10, b2 10).',
+      footer: 'Language, Mind & Technology · UAM · December 2026',
+    },
+    pl: {
+      title: 'Lost in Handwriting', navLab: 'Laboratorium', navInside: 'W środku', navBreak: 'Punkt krytyczny', navTest: '1000 cyfr', navLearn: 'Wnioski', langBtn: 'EN',
+      kicker: '2MA LMT · Sztuczna inteligencja · zajęcia 7–8',
+      heroQ: 'Jak małe zakłócenie wystarczy, żeby nasza sieć źle odczytała cyfrę?',
+      heroLead: 'W pracy magisterskiej wysyłam chatbotom tę samą wiadomość dwa razy: raz w poprawnej angielszczyźnie, raz z błędem uczącego się, i porównuję odpowiedzi. Ta strona robi to samo z małą siecią z zajęć: jedna cyfra w dwóch wersjach: czysta i lekko zakłócona (przesunięta, pochylona, rozmyta…), ale wciąż czytelna dla człowieka. Ty patrzysz, co zrobi sieć.',
+      heroTypo: 'Przesunięta o {n} px w prawo', heroSays: 'Sieć: <b>{d}</b> ({p})', heroGo: 'Otwórz laboratorium',
+      statArchSub: 'piksele na wejściu → neurony ukryte (ReLU) → cyfry na wyjściu (softmax)', statParamsSub: 'wag i biasów, wszystkie wyuczone z danych', statAccSub: 'poprawnie na 10 000 cyfr testowych, których nie widziała w treningu',
+      ch1: 'Laboratorium', claim1: 'Jedna cyfra, dwie wersje.',
+      lead1: 'Napisz cyfrę, a potem lekko ją zakłóć. Niebieski to zawsze wersja czysta, a pomarańczowy wersja zakłócona, tak jak angielski rodzimy i angielski uczącego się na stronach mojej pracy.',
+      s1: '1 · Napisz cyfrę', padEmpty: 'narysuj tu cyfrę', clear: 'Wyczyść', s1hint: 'Rysuj myszą albo palcem, dużo i na środku. Możesz też wziąć prawdziwą cyfrę ze zbioru testowego MNIST:', other: 'Inne przykłady',
+      s2: '2 · Dodaj zakłócenia', reset: 'Usuń wszystkie zakłócenia',
+      tshift: 'Przesunięcie w bok', ttilt: 'Pochylenie', tpen: 'Grubość pisaka', tblur: 'Rozmycie', tholes: 'Brakujący tusz', tnoise: 'Kleksy',
+      n0: 'bez zakłóceń', n1: '1 zakłócenie', nN: '{n} {w}',
+      s3: '3 · Co mówi sieć', clean: 'Czysta', typoed: 'Zakłócona',
+      sees: 'Co widzi sieć: 28 × 28 = 784 liczby od 0 (czarny) do 1 (biały), dokładnie jak w notebooku.',
+      probs: 'Prawdopodobieństwo każdej cyfry (softmax)',
+      vEmpty: 'Narysuj cyfrę albo wybierz gotową, żeby zacząć.',
+      vNoTypo: 'Na razie bez zakłóceń: sieć czyta <b>{d}</b> ({p}). Teraz przesuń suwak.',
+      vSame: 'Nadal <b>{d}</b>. Pewność {p0} → {p1}.',
+      vWeak: 'Nadal <b>{d}</b>, ale z dużo mniejszą pewnością: {p0} → {p1}.',
+      vFlip: 'Sieć zmieniła zdanie: <b>{d0}</b> → <b>{d1}</b> ({p1}).',
+      vWrong: 'Już czystą wersję sieć czyta źle: ta cyfra testowa to naprawdę {t}.',
+      vTrue: 'Prawdziwa etykieta (zbiór testowy MNIST): {t}.',
+      ch2: 'W środku', claim2: 'Jedna waga na piksel i żadnego pojęcia o kształcie.',
+      lead2: 'Każdy z 64 neuronów ukrytych mnoży wszystkie 784 piksele przez swoje 784 wagi i dodaje wyniki; ReLU zamienia potem wszystko, co ujemne, na 0. Jaśniejszy kwadrat oznacza, że neuron mocniej się aktywuje. Kliknij kwadrat, żeby zobaczyć, dlaczego się zmienił.',
+      gridClean: '64 neurony ukryte · czysta', gridTypo: '64 neurony ukryte · zakłócona',
+      changed: 'Wyraźna zmiana: {n} z 64 neuronów.',
+      nTitle: 'Neuron {j}', nAuto: 'ten, który zmienił się najbardziej', nPicked: 'Twój wybór', nBackAuto: 'Wróć do neuronu, który zmienił się najbardziej',
+      nW: 'Jego 784 wagi', nWsub: 'gdzie tusz pobudza ten neuron, a gdzie go hamuje', nC: 'Czysta: tusz × wagi', nT: 'Zakłócona: tusz × wagi',
+      nSum: 'suma + bias = {s}<br>po ReLU: <b style="display:inline">{a}</b>',
+      legPos: 'waga dodatnia: tusz tutaj pobudza neuron', legNeg: 'waga ujemna: tusz tutaj go hamuje',
+      nVotes: 'Gdy ten neuron się aktywuje, najmocniej głosuje za {pos}, a najmocniej przeciw {neg} (jego wagi do 10 wyjść).',
+      ch3: 'Punkt krytyczny', claim3: 'Kiedy sieć przestaje widzieć {d}?',
+      lead3: 'Każda linia przesuwa jeden suwak od końca do końca, a pozostałe zostawia tam, gdzie są teraz. Wysokość: jak bardzo sieć jest pewna, że to {d}. Pomarańczowa kropka: obecne położenie suwaka; niebieska: bez tego zakłócenia.',
+      claim3none: 'Kiedy sieć przestaje widzieć Twoją cyfrę?', lead3none: 'Najpierw narysuj cyfrę w laboratorium.',
+      below: 'poniżej 50% od {x}', never: 'ani razu poniżej 50%', pNow: 'teraz {p}',
+      ch4: '1000 cyfr', claim4: 'To nie tylko moje pismo.',
+      lead4: 'Rysunek może być po prostu dziwny. Dlatego strona nakłada każde zakłócenie na 1000 prawdziwych cyfr testowych (po 100 każdej), których sieć nie widziała w treningu, i liczy, ile z nich nadal odczytuje poprawnie. Dzieje się to teraz, w Twojej przeglądarce.',
+      running: 'Liczę na 1000 cyfrach testowych… {p}', ran: 'Gotowe: {n} obrazów sklasyfikowanych w {s} s. Bez zakłóceń: {a} poprawnie.',
+      accBelow: 'poniżej 50% od {x}', accNever: 'ani razu poniżej 50%', chance: 'zgadywanie',
+      dens: 'Więcej zakłóceń, więcej pomyłek?',
+      densLead: 'Sześć łagodnych zakłóceń (2 px w bok, pochylenie 20°, pisak +1, rozmycie 1, 30% brakującego tuszu, 5% kleksów), a potem każda kombinacja 1, 2 … 6 z nich, uśredniona. Tak samo działają pozycje z gęstością błędów w mojej pracy: 1–5 błędów w jednej wiadomości.',
+      densX: 'liczba zakłóceń', correct: 'poprawnie',
+      ch5: 'Wnioski', claim5: 'Czego uczą zakłócenia.',
+      l1: '<strong>Sieć widzi pozycje, nie kształty.</strong> Każdy neuron ukryty ma jedną wagę na każdą pozycję piksela. Przesuń tę samą cyfrę o {x} px w bok, a tusz trafi na inne wagi: na cyfrach testowych trafność spada z {a0} do {ax}. Człowiek ledwo by to zauważył.',
+      l2: '<strong>Nie każde zakłócenie jest takie samo.</strong> Na łagodnym poziomie najmniej kosztuje „{best}” ({bestAcc} poprawnie), a najbardziej szkodzi „{worst}” ({worstAcc}). To samo pytanie co w mojej pracy: czy niektóre rodzaje błędów szkodzą bardziej niż inne?',
+      l3: '<strong>Zakłócenia się sumują.</strong> Z jednym łagodnym zakłóceniem sieć odczytuje poprawnie średnio {a1} cyfr, ze wszystkimi sześcioma już tylko {a6}.',
+      l4: '<strong>Duże modele są bardziej wyrozumiałe.</strong> W moim pilotażu ChatGPT, Claude i Gemini wykonywały polecenia tak samo dobrze w angielskim uczącego się jak w rodzimym. Ta sieć ma 50 890 parametrów i zna tylko te pozycje pikseli, na których ją trenowano. Sieci konwolucyjne używają tych samych wag w każdym miejscu obrazu, i to jeden z powodów, dla których dużo lepiej radzą sobie z przesuniętą cyfrą.',
+      howTitle: 'Jak powstała ta strona',
+      how: '<strong>Sieć:</strong> przepis z notebooka z zajęć (Keras: Dense 64 ReLU → Dense 10 softmax, categorical cross-entropy, Adam, batch 128, 20 epok, 10% walidacji). <strong>Wagi na tej stronie:</strong> {src}. Wszystko działa w Twojej przeglądarce; nic nie jest nigdzie wysyłane. Zbudowane metodą vibe codingu, z pomocą AI (Claude).',
+      howNumpy: 'wytrenowane tym samym przepisem w czystym NumPy, {acc} poprawnie na 10 000 cyfr testowych',
+      howColab: 'wczytane z uruchomienia notebooka z zajęć w Colabie (our_network.json)',
+      colabTitle: 'Wagi z własnego uruchomienia w Colabie',
+      colabHow: 'Dodaj tę komórkę na końcu notebooka z zajęć, uruchom ją i wczytaj tutaj pobrany plik. Strona użyje wtedy dokładnie tej sieci, którą wytrenowano w Colabie.',
+      load: 'Wczytaj our_network.json', using: 'Teraz używam: {src}', srcNumpy: 'kopii notebooka w NumPy', srcColab: 'uruchomienia w Colabie ({f})',
+      loadErr: 'Ten plik nie wygląda jak nasza sieć (oczekiwane: W1 784×64, b1 64, W2 64×10, b2 10).',
+      footer: 'Language, Mind & Technology · UAM · grudzień 2026',
+    },
+  };
+  const params = new URLSearchParams(location.search);
+  let LANG = params.get('lang') === 'pl' || params.get('lang') === 'en' ? params.get('lang') : (localStore('get') === 'pl' ? 'pl' : 'en');
+  function localStore(op, v) { try { return op === 'get' ? localStorage.getItem('lih-lang') : localStorage.setItem('lih-lang', v); } catch (e) { return null; } }
+  const tr = (k, vars = {}) => (T[LANG][k] ?? T.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => (vars[n] ?? ''));
+  const plp = (n, one, few, many) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+  const pct = (x, d = 0) => new Intl.NumberFormat(LANG === 'pl' ? 'pl-PL' : 'en-GB', { style: 'percent', maximumFractionDigits: d, minimumFractionDigits: d }).format(x);
+  const num = (x, d = 0) => new Intl.NumberFormat(LANG === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: d, minimumFractionDigits: d }).format(x);
+  const smartPct = (x) => pct(x, x > 0.995 || x < 0.005 ? 1 : 0);
+
+  /* ---------------- the network ---------------- */
+  const NET = { W1: null, b1: null, W2: null, b2: null, source: 'numpy', file: '' };
+  async function gunzipB64(id) {
+    const bin = Uint8Array.from(atob($(id).textContent.trim()), (c) => c.charCodeAt(0));
+    const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Response(stream).arrayBuffer();
+  }
+  const H = new Float32Array(64), PRE = new Float32Array(64), P = new Float32Array(10);
+  /* forward pass, exactly the notebook's model: relu(x·W1 + b1) · W2 + b2 → softmax */
+  function predict(x) {
+    const { W1, b1, W2, b2 } = NET;
+    H.set(b1);
+    for (let i = 0; i < 784; i++) {
+      const v = x[i];
+      if (v === 0) continue;
+      const o = i * 64;
+      for (let j = 0; j < 64; j++) H[j] += v * W1[o + j];
+    }
+    PRE.set(H);
+    for (let j = 0; j < 64; j++) if (H[j] < 0) H[j] = 0;
+    P.set(b2);
+    for (let j = 0; j < 64; j++) {
+      const v = H[j];
+      if (v === 0) continue;
+      const o = j * 10;
+      for (let k = 0; k < 10; k++) P[k] += v * W2[o + k];
+    }
+    let m = -Infinity, s = 0;
+    for (let k = 0; k < 10; k++) if (P[k] > m) m = P[k];
+    for (let k = 0; k < 10; k++) { P[k] = Math.exp(P[k] - m); s += P[k]; }
+    for (let k = 0; k < 10; k++) P[k] /= s;
+    return P;
+  }
+  const argmax = (a) => { let b = 0; for (let i = 1; i < a.length; i++) if (a[i] > a[b]) b = i; return b; };
+  const fullForward = (x) => { predict(x); return { p: Float32Array.from(P), h: Float32Array.from(H), pre: Float32Array.from(PRE) }; };
+
+  /* ---------------- typos ---------------- */
+  const TYPOS = [
+    { id: 'shift', min: -8, max: 8, step: 1, mild: 2, sweep: [-8, -6, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6, 8], fmt: (v) => sgn(v) + ' px' },
+    { id: 'tilt', min: -60, max: 60, step: 5, mild: 20, sweep: [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60], fmt: (v) => sgn(v) + '°' },
+    { id: 'pen', min: -1, max: 2, step: 0.25, mild: 1, sweep: [-1, -0.5, 0, 0.5, 1, 1.5, 2], fmt: (v) => sgn(v) },
+    { id: 'blur', min: 0, max: 3, step: 0.25, mild: 1, sweep: [0, 0.5, 1, 1.5, 2, 2.5, 3], fmt: (v) => dec(v) },
+    { id: 'holes', min: 0, max: 90, step: 5, mild: 30, sweep: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90], fmt: (v) => v + '%' },
+    { id: 'noise', min: 0, max: 30, step: 1, mild: 5, sweep: [0, 2, 4, 6, 8, 10, 15, 20, 25, 30], fmt: (v) => v + '%' },
+  ];
+  function dec(v) { const s = String(Math.abs(v)); return LANG === 'pl' ? s.replace('.', ',') : s; }
+  function sgn(v) { const s = dec(v); return v > 0 ? '+' + s : v < 0 ? '−' + s : s; }
+  const B0 = new Float32Array(784), B1 = new Float32Array(784), Q1 = new Float32Array(784), Q2 = new Float32Array(784);
+  function morph(src, dst, dilate) {
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+      const i = y * 28 + x;
+      const l = x > 0 ? src[i - 1] : 0, r = x < 27 ? src[i + 1] : 0, u = y > 0 ? src[i - 28] : 0, d = y < 27 ? src[i + 28] : 0;
+      dst[i] = dilate ? Math.max(src[i], l, r, u, d) : Math.min(src[i], l, r, u, d);
+    }
+  }
+  function penOp(src, dst, w) {
+    const dil = w > 0, a = Math.abs(w), n = Math.floor(a + 1e-9), f = a - n;
+    Q1.set(src);
+    for (let s = 0; s < n; s++) { morph(Q1, Q2, dil); Q1.set(Q2); }
+    if (f > 1e-9) { morph(Q1, Q2, dil); for (let i = 0; i < 784; i++) dst[i] = Q1[i] + (Q2[i] - Q1[i]) * f; } else dst.set(Q1);
+  }
+  function tiltOp(src, dst, deg) {
+    const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r), C = 13.5;
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+      const dx = x - C, dy = y - C, sx = c * dx + s * dy + C, sy = -s * dx + c * dy + C;
+      const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+      const g = (xx, yy) => (xx < 0 || yy < 0 || xx > 27 || yy > 27 ? 0 : src[yy * 28 + xx]);
+      dst[y * 28 + x] = g(x0, y0) * (1 - fx) * (1 - fy) + g(x0 + 1, y0) * fx * (1 - fy) + g(x0, y0 + 1) * (1 - fx) * fy + g(x0 + 1, y0 + 1) * fx * fy;
+    }
+  }
+  function shiftOp(src, dst, dx) {
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const sx = x - dx; dst[y * 28 + x] = sx < 0 || sx > 27 ? 0 : src[y * 28 + sx]; }
+  }
+  function holesOp(src, dst, p, rnd) { const t = p * 2.56; for (let i = 0; i < 784; i++) dst[i] = src[i] > 0 && rnd[i] < t ? 0 : src[i]; }
+  const KCACHE = {};
+  function kernel(s) {
+    if (KCACHE[s]) return KCACHE[s];
+    const r = Math.ceil(2.5 * s), k = []; let sum = 0;
+    for (let i = -r; i <= r; i++) { const v = Math.exp(-(i * i) / (2 * s * s)); k.push(v); sum += v; }
+    return (KCACHE[s] = { r, k: k.map((v) => v / sum) });
+  }
+  function blurOp(src, dst, s) {
+    const { r, k } = kernel(s);
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { let a = 0; for (let i = -r; i <= r; i++) { const xx = x + i; if (xx >= 0 && xx < 28) a += src[y * 28 + xx] * k[i + r]; } Q1[y * 28 + x] = a; }
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { let a = 0; for (let i = -r; i <= r; i++) { const yy = y + i; if (yy >= 0 && yy < 28) a += Q1[yy * 28 + x] * k[i + r]; } dst[y * 28 + x] = a < 0.004 ? 0 : a; }
+  }
+  function noiseOp(src, dst, p, rn, rv) { const t = p * 2.56; for (let i = 0; i < 784; i++) dst[i] = rn[i] < t ? Math.max(src[i], 0.35 + (0.65 * rv[i]) / 255) : src[i]; }
+  /* apply the typos in a fixed order; returns a shared buffer (copy it if you keep it) */
+  function applyTypos(src, p, rnd) {
+    let a = B0, b = B1;
+    a.set(src);
+    const step = (fn) => { fn(a, b); const t = a; a = b; b = t; };
+    if (p.pen) step((s, d) => penOp(s, d, p.pen));
+    if (p.tilt) step((s, d) => tiltOp(s, d, p.tilt));
+    if (p.shift) step((s, d) => shiftOp(s, d, p.shift));
+    if (p.holes) step((s, d) => holesOp(s, d, p.holes, rnd.h));
+    if (p.blur) step((s, d) => blurOp(s, d, p.blur));
+    if (p.noise) step((s, d) => noiseOp(s, d, p.noise, rnd.n, rnd.v));
+    return a;
+  }
+  function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function makeRnd(seed) { const r = mulberry32(seed), g = () => { const u = new Uint8Array(784); for (let i = 0; i < 784; i++) u[i] = (r() * 256) | 0; return u; }; return { h: g(), n: g(), v: g() }; }
+  const LIVE_RND = makeRnd(20261203);
+
+  /* ---------------- state ---------------- */
+  const S = { clean: null, label: null, typo: {}, sel: null, picked: false, thumbSet: 0, thumbIdx: null, fromPad: false };
+  TYPOS.forEach((t) => (S.typo[t.id] = 0));
+  let DIG = [], LBL = [], TEST_RND = [], BYCLASS = [];
+
+  /* ---------------- drawing pad ---------------- */
+  const pad = $('#pad'), pctx = pad.getContext('2d', { willReadFrequently: true });
+  function padClear() { pctx.fillStyle = '#000'; pctx.fillRect(0, 0, 280, 280); }
+  padClear();
+  let drawing = false, last = null, padDirty = false;
+  const pos = (e) => { const r = pad.getBoundingClientRect(); return { x: ((e.clientX - r.left) * 280) / r.width, y: ((e.clientY - r.top) * 280) / r.height }; };
+  function stroke(a, b) {
+    pctx.strokeStyle = '#fff'; pctx.fillStyle = '#fff'; pctx.lineWidth = 21; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
+    pctx.beginPath(); pctx.moveTo(a.x, a.y); pctx.lineTo(b.x, b.y); pctx.stroke();
+  }
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); drawing = true; last = pos(e); stroke(last, last); markPad(); });
+  pad.addEventListener('pointermove', (e) => { if (!drawing) return; const p = pos(e); stroke(last, p); last = p; markPad(); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => pad.addEventListener(ev, () => { drawing = false; }));
+  function markPad() { S.fromPad = true; S.label = null; S.thumbIdx = null; $('#pad-empty').hidden = true; padDirty = true; schedule(); }
+  /* the MNIST recipe: crop the ink, scale its longer side to 20 px, put its centre of mass in the middle of 28 × 28 */
+  function padTo28() {
+    const d = pctx.getImageData(0, 0, 280, 280).data;
+    let x0 = 280, y0 = 280, x1 = -1, y1 = -1;
+    for (let y = 0; y < 280; y++) for (let x = 0; x < 280; x++) if (d[(y * 280 + x) * 4] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return null;
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, s = 20 / Math.max(bw, bh);
+    const tw = Math.max(1, Math.round(bw * s)), th = Math.max(1, Math.round(bh * s));
+    const acc = new Float32Array(tw * th), cnt = new Float32Array(tw * th);
+    for (let y = y0; y <= y1; y++) { const ty = Math.min(th - 1, Math.floor((y - y0) * s)); for (let x = x0; x <= x1; x++) { const tx = Math.min(tw - 1, Math.floor((x - x0) * s)); acc[ty * tw + tx] += d[(y * 280 + x) * 4] / 255; cnt[ty * tw + tx]++; } }
+    let m = 0, mx = 0, my = 0;
+    for (let i = 0; i < acc.length; i++) { acc[i] = cnt[i] ? Math.min(1, acc[i] / cnt[i]) : 0; const v = acc[i]; m += v; mx += v * (i % tw); my += v * Math.floor(i / tw); }
+    const ox = Math.round(13.5 - mx / m), oy = Math.round(13.5 - my / m);
+    const out = new Float32Array(784);
+    for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) { const X = tx + ox, Y = ty + oy; if (X >= 0 && X < 28 && Y >= 0 && Y < 28) out[Y * 28 + X] = acc[ty * tw + tx]; }
+    return out;
+  }
+  function padShow(img) { const c = document.createElement('canvas'); c.width = c.height = 28; paintGray(c, img); padClear(); pctx.imageSmoothingEnabled = true; pctx.drawImage(c, 0, 0, 280, 280); $('#pad-empty').hidden = true; }
+  $('#clear').addEventListener('click', () => { padClear(); S.clean = null; S.label = null; S.thumbIdx = null; S.fromPad = false; $('#pad-empty').hidden = false; renderThumbs(); update(); });
+
+  /* ---------------- painting helpers ---------------- */
+  function paintGray(cv, a) {
+    const ctx = cv.getContext('2d'), im = ctx.createImageData(28, 28);
+    for (let i = 0; i < 784; i++) { const v = Math.round(Math.max(0, Math.min(1, a[i])) * 255); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+    ctx.putImageData(im, 0, 0);
+  }
+  const POS = [25, 158, 112], NEG = [155, 111, 214], BG = [20, 20, 20];
+  function paintDiv(cv, vals, maxAbs) {
+    const ctx = cv.getContext('2d'), im = ctx.createImageData(28, 28);
+    for (let i = 0; i < 784; i++) {
+      const t = Math.min(1, Math.abs(vals[i]) / (maxAbs || 1)) ** 0.8, c = vals[i] >= 0 ? POS : NEG;
+      for (let k = 0; k < 3; k++) im.data[i * 4 + k] = Math.round(BG[k] + (c[k] - BG[k]) * t);
+      im.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0);
+  }
+
+  /* ---------------- sliders ---------------- */
+  const sliders = $('#sliders');
+  TYPOS.forEach((t) => {
+    const w = document.createElement('div');
+    w.className = 'sl';
+    w.innerHTML = `<label class="sl__top" for="sl-${t.id}"><span data-t="t${t.id}"></span><output id="o-${t.id}"></output></label><input type="range" id="sl-${t.id}" min="${t.min}" max="${t.max}" step="${t.step}" value="0">`;
+    sliders.appendChild(w);
+    w.querySelector('input').addEventListener('input', (e) => { S.typo[t.id] = +e.target.value; schedule(); });
+  });
+  $('#reset').addEventListener('click', () => { TYPOS.forEach((t) => { S.typo[t.id] = 0; $('#sl-' + t.id).value = 0; }); update(); });
+  function renderSliders() {
+    let n = 0;
+    TYPOS.forEach((t) => { const v = S.typo[t.id]; $('#o-' + t.id).textContent = t.fmt(v); $('#sl-' + t.id).closest('.sl').classList.toggle('is-on', v !== 0); if (v) n++; });
+    $('#typocount').textContent = n === 0 ? tr('n0') : n === 1 ? tr('n1') : tr('nN', { n, w: plp(n, 'zakłócenie', 'zakłócenia', 'zakłóceń') });
+  }
+
+  /* ---------------- test-digit picker ---------------- */
+  function renderThumbs() {
+    const box = $('#thumbs');
+    if (!box.childElementCount) for (let d = 0; d < 10; d++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'thumb'; b.innerHTML = '<canvas width="28" height="28"></canvas>'; b.addEventListener('click', () => pickDigit(+b.dataset.idx)); box.appendChild(b); }
+    [...box.children].forEach((b, d) => {
+      const list = BYCLASS[d], idx = list[S.thumbSet % list.length];
+      b.dataset.idx = idx; b.setAttribute('aria-label', `MNIST test digit ${d}`); b.setAttribute('aria-pressed', String(S.thumbIdx === idx));
+      paintGray(b.querySelector('canvas'), DIG[idx]);
+    });
+  }
+  function pickDigit(idx) { S.clean = Float32Array.from(DIG[idx]); S.label = LBL[idx]; S.thumbIdx = idx; S.fromPad = false; padShow(DIG[idx]); renderThumbs(); S.picked = false; update(); }
+  $('#other').addEventListener('click', () => { S.thumbSet = (S.thumbSet + 1) % 100; renderThumbs(); });
+
+  /* ---------------- live update ---------------- */
+  let raf = 0;
+  function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (padDirty) { padDirty = false; S.clean = padTo28(); } update(); }); }
+  let LIVE = null;
+  function update() {
+    renderSliders();
+    if (!S.clean) { LIVE = null; renderEmpty(); return; }
+    const typo = Float32Array.from(applyTypos(S.clean, S.typo, LIVE_RND));
+    const c = fullForward(S.clean), t = fullForward(typo);
+    LIVE = { typo, c, t, ref: S.label ?? argmax(c.p) };
+    paintGray($('#img-clean'), S.clean); paintGray($('#img-typo'), typo);
+    renderVerdict(); renderBars(); renderInside(); renderSpark();
+  }
+  function renderEmpty() {
+    [$('#img-clean'), $('#img-typo')].forEach((cv) => cv.getContext('2d').clearRect(0, 0, 28, 28));
+    $('#verdict').innerHTML = tr('vEmpty'); $('#bars').innerHTML = ''; renderInside(); renderSpark();
+  }
+  function renderVerdict() {
+    const { c, t } = LIVE, d0 = argmax(c.p), d1 = argmax(t.p), any = TYPOS.some((x) => S.typo[x.id]);
+    let html;
+    if (!any) html = tr('vNoTypo', { d: d0, p: smartPct(c.p[d0]) });
+    else if (d0 !== d1) html = tr('vFlip', { d0, d1, p1: smartPct(t.p[d1]) });
+    else html = tr(c.p[d0] - t.p[d1] >= 0.25 ? 'vWeak' : 'vSame', { d: d0, p0: smartPct(c.p[d0]), p1: smartPct(t.p[d1]) });
+    if (S.label != null) html += `<small>${tr(d0 !== S.label ? 'vWrong' : 'vTrue', { t: S.label })}</small>`;
+    $('#verdict').innerHTML = html;
+  }
+  function renderBars() {
+    const { c, t } = LIVE, box = $('#bars'), d0 = argmax(c.p), d1 = argmax(t.p);
+    if (!box.childElementCount) for (let k = 0; k < 10; k++) box.insertAdjacentHTML('beforeend', `<div class="bar"><span class="bar__d">${k}</span><span class="bar__tracks"><span class="bar__t bar__t--clean"><span></span></span><span class="bar__t bar__t--typo"><span></span></span></span><span class="bar__v"><span class="c"></span><span class="t"></span></span></div>`);
+    [...box.children].forEach((row, k) => {
+      row.classList.toggle('is-top', k === d0 || k === d1);
+      row.querySelector('.bar__t--clean span').style.width = (c.p[k] * 100).toFixed(1) + '%';
+      row.querySelector('.bar__t--typo span').style.width = (t.p[k] * 100).toFixed(1) + '%';
+      row.querySelector('.c').textContent = pct(c.p[k]); row.querySelector('.t').textContent = pct(t.p[k]);
+    });
+  }
+
+  /* ---------------- inside: hidden neurons ---------------- */
+  function buildGrid(id) { const g = $(id); for (let j = 0; j < 64; j++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'nrn'; b.dataset.j = j; b.addEventListener('click', () => { S.sel = j; S.picked = true; renderInside(); }); g.appendChild(b); } }
+  buildGrid('#g-clean'); buildGrid('#g-typo');
+  $('#n-auto').addEventListener('click', () => { S.picked = false; renderInside(); });
+  function renderInside() {
+    const gc = [...$('#g-clean').children], gt = [...$('#g-typo').children];
+    if (!LIVE) { gc.concat(gt).forEach((b) => (b.style.background = '')); $('#changed').textContent = ''; $('#n-title').textContent = ''; ['#m-w', '#m-c', '#m-t'].forEach((s) => $(s).getContext('2d').clearRect(0, 0, 28, 28)); $('#n-c').innerHTML = $('#n-t').innerHTML = $('#n-votes').textContent = ''; return; }
+    const { c, t } = LIVE;
+    let mx = 1e-6, best = 0, bestD = -1, nChanged = 0;
+    for (let j = 0; j < 64; j++) { mx = Math.max(mx, c.h[j], t.h[j]); }
+    for (let j = 0; j < 64; j++) { const dd = Math.abs(c.h[j] - t.h[j]); if (dd > bestD) { bestD = dd; best = j; } if (dd > 0.25 * mx) nChanged++; }
+    if (!S.picked) S.sel = best;
+    const j = S.sel;
+    const lab = (v) => `${(v / mx).toFixed(2)}`;
+    gc.forEach((b, k) => { b.style.background = `rgba(57,135,229,${(0.06 + 0.94 * c.h[k] / mx).toFixed(3)})`; b.classList.toggle('is-sel', k === j); b.title = `#${k}: ${c.h[k].toFixed(2)}`; b.setAttribute('aria-label', `Neuron ${k}, clean ${lab(c.h[k])}`); });
+    gt.forEach((b, k) => { b.style.background = `rgba(217,89,38,${(0.06 + 0.94 * t.h[k] / mx).toFixed(3)})`; b.classList.toggle('is-sel', k === j); b.title = `#${k}: ${t.h[k].toFixed(2)}`; b.setAttribute('aria-label', `Neuron ${k}, distorted ${lab(t.h[k])}`); });
+    $('#changed').textContent = tr('changed', { n: nChanged });
+    $('#n-title').innerHTML = `${tr('nTitle', { j })} <small>· ${tr(S.picked ? 'nPicked' : 'nAuto')}</small>`;
+    $('#n-auto').hidden = !S.picked;
+    const w = new Float32Array(784), cc = new Float32Array(784), ct = new Float32Array(784);
+    let mw = 0, mc = 0;
+    for (let i = 0; i < 784; i++) { w[i] = NET.W1[i * 64 + j]; cc[i] = S.clean[i] * w[i]; ct[i] = LIVE.typo[i] * w[i]; mw = Math.max(mw, Math.abs(w[i])); mc = Math.max(mc, Math.abs(cc[i]), Math.abs(ct[i])); }
+    paintDiv($('#m-w'), w, mw); paintDiv($('#m-c'), cc, mc); paintDiv($('#m-t'), ct, mc);
+    $('#n-c').innerHTML = tr('nSum', { s: num(c.pre[j], 2), a: num(c.h[j], 2) });
+    $('#n-t').innerHTML = tr('nSum', { s: num(t.pre[j], 2), a: num(t.h[j], 2) });
+    const out = [...Array(10).keys()].map((k) => [k, NET.W2[j * 10 + k]]).sort((a, b) => b[1] - a[1]);
+    $('#n-votes').textContent = tr('nVotes', { pos: out[0][0], neg: out[9][0] });
+  }
+
+  /* ---------------- charts ---------------- */
+  function lineChart({ xs, ys, t, marker, base, chanceLine }) {
+    const W = 280, Hh = 150, L = 34, R = 10, Tp = 10, B = 24, iw = W - L - R, ih = Hh - Tp - B;
+    const X = (v) => L + ((v - t.min) / (t.max - t.min)) * iw, Y = (v) => Tp + (1 - v) * ih;
+    let s = `<svg viewBox="0 0 ${W} ${Hh}" role="img"><g class="grid">`;
+    [0, 0.5, 1].forEach((v) => (s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>`));
+    s += `</g>`;
+    [0, 0.5, 1].forEach((v) => (s += `<text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end">${v * 100}%</text>`));
+    const ticks = [t.min, t.max]; if (t.min < 0) ticks.splice(1, 0, 0);
+    ticks.forEach((v) => (s += `<text x="${X(v)}" y="${Hh - 6}" text-anchor="middle">${t.fmt(v)}</text>`));
+    if (chanceLine) s += `<line x1="${L}" x2="${W - R}" y1="${Y(0.1)}" y2="${Y(0.1)}" stroke="var(--text-3)" stroke-dasharray="2 4"/><text x="${W - R}" y="${Y(0.1) - 4}" text-anchor="end">${tr('chance')}</text>`;
+    s += `<path d="${xs.map((x, i) => (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(ys[i]).toFixed(1)).join('')}" fill="none" stroke="var(--learner)" stroke-width="2" stroke-linejoin="round"/>`;
+    if (base) s += `<circle cx="${X(base.x)}" cy="${Y(base.y)}" r="4.5" fill="var(--native)" stroke="var(--surface)" stroke-width="2"/>`;
+    if (marker) s += `<circle cx="${X(marker.x)}" cy="${Y(marker.y)}" r="5.5" fill="var(--learner)" stroke="var(--text)" stroke-width="1.5"/>`;
+    return s + '</svg>';
+  }
+  /* smallest |x| at which the value falls below 50 % */
+  function breakAt(xs, ys) { let best = null; xs.forEach((x, i) => { if (ys[i] < 0.5 && (best === null || Math.abs(x) < Math.abs(best))) best = x; }); return best; }
+
+  function renderSpark() {
+    const box = $('#spark');
+    if (!LIVE) { $('#claim3').textContent = tr('claim3none'); $('#lead3').textContent = tr('lead3none'); box.innerHTML = ''; return; }
+    const ref = LIVE.ref;
+    $('#claim3').textContent = tr('claim3', { d: ref }); $('#lead3').textContent = tr('lead3', { d: ref });
+    box.innerHTML = TYPOS.map((t) => {
+      const xs = []; for (let v = t.min; v <= t.max + 1e-9; v += t.step) xs.push(+v.toFixed(2));
+      const ys = xs.map((v) => predict(applyTypos(S.clean, { ...S.typo, [t.id]: v }, LIVE_RND))[ref]);
+      const cur = S.typo[t.id], b = breakAt(xs, ys);
+      const y0 = ys[xs.indexOf(0)], yc = ys[xs.findIndex((x) => Math.abs(x - cur) < 1e-6)];
+      return `<div class="mchart"><div class="mchart__t"><span>${tr('t' + t.id)}</span><small>P(${ref}) ${tr('pNow', { p: pct(yc) })}</small></div>${lineChart({ xs, ys, t, marker: { x: cur, y: yc }, base: { x: 0, y: y0 } })}<div class="mchart__c">${b === null ? tr('never') : tr('below', { x: t.fmt(b) })}</div></div>`;
+    }).join('');
+  }
+
+  /* ---------------- 1,000 test digits ---------------- */
+  let TEST = null, runToken = 0;
+  const MILD = Object.fromEntries(TYPOS.map((t) => [t.id, t.mild]));
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  async function runTest() {
+    const token = ++runToken, N = DIG.length, t0 = performance.now();
+    TEST = null; renderTest(); renderLessons();
+    const total = TYPOS.reduce((s, t) => s + t.sweep.length, 0) + 64;
+    let done = 0;
+    const prog = () => { $('#t-prog span').style.width = ((100 * done) / total).toFixed(1) + '%'; $('#t-status').textContent = tr('running', { p: pct(done / total) }); };
+    const accOf = (p) => { let ok = 0; for (let i = 0; i < N; i++) if (argmax(predict(applyTypos(DIG[i], p, TEST_RND[i]))) === LBL[i]) ok++; return ok / N; };
+    const res = { sweep: {}, byK: [], single: {} };
+    for (const t of TYPOS) {
+      res.sweep[t.id] = [];
+      for (const v of t.sweep) { res.sweep[t.id].push(accOf({ [t.id]: v })); done++; prog(); await tick(); if (token !== runToken) return; }
+    }
+    const ids = TYPOS.map((t) => t.id), sums = Array.from({ length: 7 }, () => [0, 0]);
+    for (let mask = 0; mask < 64; mask++) {
+      const p = {}; let k = 0;
+      ids.forEach((id, b) => { if ((mask >> b) & 1) { p[id] = MILD[id]; k++; } });
+      const a = accOf(p); sums[k][0] += a; sums[k][1]++;
+      if (k === 1) res.single[ids[Math.log2(mask)]] = a;
+      done++; prog(); await tick(); if (token !== runToken) return;
+    }
+    res.byK = sums.map(([s, n]) => s / n);
+    res.clean = res.byK[0]; res.n = N * done; res.secs = (performance.now() - t0) / 1000;
+    TEST = res; renderTest(); renderLessons(); renderStats();
+  }
+  function renderTest() {
+    if (!TEST) { $('#t-mult').innerHTML = ''; $('#t-dens').innerHTML = ''; $('#t-prog').hidden = false; return; }
+    $('#t-prog').hidden = true;
+    $('#t-status').textContent = tr('ran', { n: num(TEST.n), s: num(TEST.secs, 1), a: pct(TEST.clean, 1) });
+    $('#t-mult').innerHTML = TYPOS.map((t) => {
+      const ys = TEST.sweep[t.id], b = breakAt(t.sweep, ys);
+      return `<div class="mchart"><div class="mchart__t"><span>${tr('t' + t.id)}</span><small>${tr('correct')}</small></div>${lineChart({ xs: t.sweep, ys, t, base: { x: 0, y: TEST.clean }, chanceLine: true })}<div class="mchart__c">${b === null ? tr('accNever') : tr('accBelow', { x: t.fmt(b) })}</div></div>`;
+    }).join('');
+    const W = 560, Hh = 230, L = 40, R = 10, Tp = 24, B = 40, iw = W - L - R, ih = Hh - Tp - B, bw = iw / 7;
+    let s = `<svg viewBox="0 0 ${W} ${Hh}" role="img" style="width:100%;height:auto"><g class="grid">`;
+    [0, 0.5, 1].forEach((v) => (s += `<line x1="${L}" x2="${W - R}" y1="${Tp + (1 - v) * ih}" y2="${Tp + (1 - v) * ih}"/>`));
+    s += '</g>';
+    [0, 0.5, 1].forEach((v) => (s += `<text x="${L - 6}" y="${Tp + (1 - v) * ih + 3}" text-anchor="end">${v * 100}%</text>`));
+    TEST.byK.forEach((a, k) => {
+      const x = L + k * bw + bw * 0.18, w = bw * 0.64, y = Tp + (1 - a) * ih;
+      s += `<rect x="${x}" y="${y}" width="${w}" height="${Tp + ih - y}" rx="3" fill="${k ? 'var(--learner)' : 'var(--native)'}" opacity="${k ? 0.45 + 0.09 * k : 1}"/>`;
+      s += `<text x="${x + w / 2}" y="${y - 6}" text-anchor="middle" style="fill:var(--text);font-size:11px">${pct(a)}</text>`;
+      s += `<text x="${x + w / 2}" y="${Tp + ih + 16}" text-anchor="middle">${k}</text>`;
+    });
+    s += `<text x="${L + iw / 2}" y="${Hh - 4}" text-anchor="middle">${tr('densX')}</text></svg>`;
+    $('#t-dens').innerHTML = s;
+  }
+  function renderLessons() {
+    const ol = $('#lessons-list');
+    const dots = '…';
+    let v = { x: 3, a0: dots, ax: dots, best: dots, worst: dots, bestAcc: dots, worstAcc: dots, a1: dots, a6: dots };
+    if (TEST) {
+      const sh = TYPOS[0], i0 = sh.sweep.indexOf(0), ip = sh.sweep.indexOf(3), im = sh.sweep.indexOf(-3);
+      const singles = Object.entries(TEST.single).sort((a, b) => b[1] - a[1]);
+      v = {
+        x: 3, a0: pct(TEST.sweep.shift[i0]), ax: pct((TEST.sweep.shift[ip] + TEST.sweep.shift[im]) / 2),
+        best: tr('t' + singles[0][0]).toLowerCase(), bestAcc: pct(singles[0][1]),
+        worst: tr('t' + singles[singles.length - 1][0]).toLowerCase(), worstAcc: pct(singles[singles.length - 1][1]),
+        a1: pct(TEST.byK[1]), a6: pct(TEST.byK[6]),
+      };
+    }
+    ol.innerHTML = ['l1', 'l2', 'l3', 'l4'].map((k) => `<li>${tr(k, v)}</li>`).join('');
+  }
+
+  /* ---------------- hero, stats, footer ---------------- */
+  let HERO = null;
+  function computeHero() {
+    const i = 0; /* X_test[0]: the seven the notebook classifies in its last cell */
+    const x = DIG[i], d0 = argmax(predict(x)), p0 = P[d0];
+    let n = 6;
+    for (let s = 1; s <= 8; s++) { const a = applyTypos(x, { shift: s }, TEST_RND[i]); if (argmax(predict(a)) !== d0) { n = s; break; } }
+    const y = Float32Array.from(applyTypos(x, { shift: n }, TEST_RND[i])), p = predict(y), d1 = argmax(p);
+    HERO = { x, y, d0, p0, d1, p1: p[d1], n };
+  }
+  function renderHero() {
+    if (!HERO) return;
+    paintGray($('#h-clean'), HERO.x); paintGray($('#h-typo'), HERO.y);
+    $('#h-clean-says').innerHTML = tr('heroSays', { d: HERO.d0, p: smartPct(HERO.p0) });
+    $('#h-typo-label').textContent = tr('heroTypo', { n: HERO.n });
+    $('#h-typo-says').innerHTML = tr('heroSays', { d: HERO.d1, p: smartPct(HERO.p1) });
+  }
+  function renderStats() {
+    $('#st-params').textContent = num(784 * 64 + 64 + 64 * 10 + 10);
+    $('#st-acc').textContent = NET.source === 'numpy' ? pct(META.test_accuracy, 1) : TEST ? '≈ ' + pct(TEST.clean, 1) : '…';
+    const src = NET.source === 'numpy' ? tr('howNumpy', { acc: pct(META.test_accuracy, 1) }) : tr('howColab');
+    $('#how').innerHTML = tr('how', { src });
+    $('#using').textContent = tr('using', { src: NET.source === 'numpy' ? tr('srcNumpy') : tr('srcColab', { f: NET.file }) });
+    $('#using').classList.remove('is-err');
+  }
+
+  /* ---------------- loading weights from Colab ---------------- */
+  $('#wfile').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      const ok = Array.isArray(j.W1) && j.W1.length === 784 && j.W1.every((r) => r.length === 64) && j.b1?.length === 64 && j.W2?.length === 64 && j.W2.every((r) => r.length === 10) && j.b2?.length === 10;
+      if (!ok) throw new Error('shape');
+      NET.W1 = Float32Array.from(j.W1.flat()); NET.b1 = Float32Array.from(j.b1); NET.W2 = Float32Array.from(j.W2.flat()); NET.b2 = Float32Array.from(j.b2);
+      NET.source = 'colab'; NET.file = f.name;
+      computeHero(); renderHero(); renderStats(); update(); runTest();
+    } catch (err) { $('#using').textContent = tr('loadErr'); $('#using').classList.add('is-err'); }
+    e.target.value = '';
+  });
+
+  /* ---------------- language ---------------- */
+  function applyLang() {
+    document.documentElement.lang = LANG;
+    document.querySelectorAll('[data-t]').forEach((el) => (el.innerHTML = tr(el.dataset.t)));
+    $('#lang').textContent = tr('langBtn'); $('#lang').setAttribute('aria-label', LANG === 'en' ? 'Polski' : 'English');
+    renderHero(); renderStats(); renderTest(); renderLessons(); update();
+  }
+  $('#lang').addEventListener('click', () => { LANG = LANG === 'en' ? 'pl' : 'en'; localStore('set', LANG); applyLang(); });
+
+  /* ---------------- start ---------------- */
+  (async () => {
+    const wb = await gunzipB64('#b64-weights');
+    let o = 0;
+    const take = (n) => { const a = new Float32Array(wb, o * 4, n); o += n; return a; };
+    NET.W1 = take(784 * 64); NET.b1 = take(64); NET.W2 = take(64 * 10); NET.b2 = take(10);
+    const db = new Uint8Array(await gunzipB64('#b64-digits'));
+    LBL = META.digits_labels;
+    for (let i = 0; i < LBL.length; i++) { const a = new Float32Array(784); for (let k = 0; k < 784; k++) a[k] = db[i * 784 + k] / 255; DIG.push(a); }
+    for (let i = 0; i < LBL.length; i++) TEST_RND.push(makeRnd(1000 + i));
+    BYCLASS = Array.from({ length: 10 }, () => []);
+    LBL.forEach((l, i) => BYCLASS[l].push(i));
+    computeHero();
+    applyLang();
+    pickDigit(0);
+    setTimeout(runTest, 400);
+  })().catch((err) => { $('#verdict').textContent = 'Could not start the network: ' + err.message; });
+})();
+    </script>
+  </body>
+</html>
