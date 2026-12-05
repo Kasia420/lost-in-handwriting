@@ -41,17 +41,9 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--surface); scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
-/* the gradient behind the whole page: linen light, lilac and smoky blue hazes, a little Aged Sage in the corner.
-   They are about as light as the sage, so the dark text keeps its contrast (4.7 : 1 or more) everywhere. */
-.atmos {
-  position: fixed; inset: -18vmax; z-index: -1; pointer-events: none;
-  background: radial-gradient(42vmax 34vmax at 24% 20%, rgb(231 224 214 / 0.55), transparent 70%),
-              radial-gradient(44vmax 40vmax at 84% 30%, rgb(182 163 200 / 0.6), transparent 70%),
-              radial-gradient(42vmax 36vmax at 16% 80%, rgb(145 158 166 / 0.45), transparent 70%),
-              radial-gradient(32vmax 28vmax at 92% 94%, rgb(129 119 94 / 0.35), transparent 70%);
-  animation: atmos 40s ease-in-out infinite alternate;
-}
-@keyframes atmos { from { transform: translate3d(-3%, -2%, 0); } to { transform: translate3d(3%, 2.5%, 0) scale(1.08); } }
+/* one calm gradient down the whole page: lighter sage at the top, Dry Sage through the middle,
+   a dusty blueberry mauve at the bottom (all about as light as the sage: the dark text keeps 4.8 : 1 or more) */
+body { background: linear-gradient(180deg, #c0bba2 0, var(--sage) 1100px, var(--sage) 50%, #ada1a7 100%); }
 body { margin: 0; color: var(--text-2); font: 400 17px/1.62 var(--font-body); -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { margin: 0; color: var(--text); font-weight: 500; text-wrap: balance; }
 p { margin: 0 0 1em; text-wrap: pretty; }
@@ -79,7 +71,7 @@ body::before {
 /* nav */
 .nav {
   position: fixed; inset: 0 0 auto; z-index: 60; display: flex; align-items: center; gap: 16px;
-  padding: 12px var(--gutter); background: color-mix(in srgb, var(--surface) 82%, transparent);
+  padding: 12px var(--gutter); background: rgb(231 224 214 / 0.3); /* a linen veil: it takes the colour of the page under it */
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 .nav__brand { flex: 1; color: var(--text); font: 400 17px/1 var(--font-display); letter-spacing: 0.01em; text-decoration: none; white-space: nowrap; }
@@ -107,12 +99,10 @@ body::before {
    (Obsidian Mist = clean, Midnight Violet = distorted), the digit's paper the same colour as its card */
 .hero { position: relative; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; overflow: clip; }
 .hero__bg {
-  position: absolute; inset: -12%; pointer-events: none;
-  background: radial-gradient(34% 40% at 22% 40%, rgb(231 224 214 / 0.45), transparent 70%),
-              radial-gradient(30% 40% at 78% 50%, rgb(182 163 200 / 0.5), transparent 70%);
-  filter: blur(24px); animation: drift 22s ease-in-out infinite alternate;
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent 38%, rgb(86 55 122 / 0.1) 62%, rgb(86 55 122 / 0.2) 100%);
 }
-@keyframes drift { from { transform: translate3d(-2%, -1%, 0); } to { transform: translate3d(2%, 1.5%, 0) scale(1.06); } }
+@media (max-width: 999px) { .hero__bg { background: linear-gradient(180deg, transparent 55%, rgb(86 55 122 / 0.14) 100%); } }
 .hero__inner { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; padding-block: 120px 80px; width: 100%; min-width: 0; }
 .hero__text { display: grid; gap: 26px; min-width: 0; align-content: center; }
 .hero__title { font-size: clamp(44px, 7.4vw, 118px); max-width: 9ch; line-height: 0.98; }
@@ -140,7 +130,7 @@ body::before {
 @media (min-width: 1000px) {
   .hero__inner { grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); column-gap: clamp(48px, 6vw, 112px); align-items: center; }
   .hero__side { display: block; height: clamp(500px, 46vw, 640px); }
-  .swatch { position: absolute; width: 60%; }
+  .swatch { position: absolute; width: 52%; } /* they overlap only at a corner: neither covers the other's digit or caption */
   .swatch--clean { left: 0; top: 0; }
   .swatch--typo { right: 0; bottom: 0; }
 }
@@ -277,11 +267,10 @@ pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid va
 .using { font: 500 13px var(--font-mono); color: var(--text-3); margin-top: 10px; }
 .using.is-err { color: #6b1f2b; }
 .sign { margin-top: 48px; font: 500 12px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
-@media (prefers-reduced-motion: reduce) { .hero__bg, .atmos { animation: none; } * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
     </style>
   </head>
   <body>
-    <div class="atmos" aria-hidden="true"></div>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
       <filter id="ink" color-interpolation-filters="sRGB">
         <feComponentTransfer>
