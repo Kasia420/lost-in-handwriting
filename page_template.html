@@ -5,25 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lost in Handwriting · our MNIST network</title>
     <meta name="description" content="A distortion lab for the class neural network (784 → 64 → 10, MNIST): the same digit clean and slightly distorted, and what the network makes of it." />
-    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="theme-color" content="#aea989" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..600&family=Space+Grotesk:wght@300..700&display=swap" />
-    <!-- Built from page_template.html by build_page.py. Look: the Lost in Translation "Orbit" style, as on my thesis pilot page. -->
+    <!-- Built from page_template.html by build_page.py. Colours: Dry Sage ground; Midnight Violet, blueberry violet and Obsidian Mist for everything on it. -->
     <style>
 :root {
-  --en: #3987e5;
-  --pl: #d95926;
-  --native: var(--en);   /* blue = the clean digit (native English on the thesis pages) */
-  --learner: var(--pl);  /* orange = the distorted digit (learner English) */
-  --pos: #199e70;        /* weights that push a neuron up */
-  --neg: #9b6fd6;        /* weights that push it down */
-  --surface: #0a0a0a;
-  --surface-2: #141414;
-  --line: #262626;
-  --text: #f2f2f2;
-  --text-2: #b8b8b8;
-  --text-3: #8a8a8a;
+  /* the palette: Dry Sage is the ground, everything on it is a dark blueberry shade (violet to blue-grey) */
+  --sage: #aea989;       /* Dry Sage: the page */
+  --violet: #261732;     /* Midnight Violet: headings, buttons, the paper of the distorted digit */
+  --obsidian: #282e34;   /* Obsidian Mist: the clean digit, its paper, code */
+  --linen: #e7e0d6;      /* Soft Linen: the ink of the digits on their dark paper */
+  --sky: #919ea6;        /* Smoky Sky: small text on dark paper */
+  /* what they mean (the hidden-neuron grid and paintDiv in the script repeat some as numbers) */
+  --native: var(--obsidian); /* the clean digit (native English in the thesis) */
+  --learner: #56377a;    /* the distorted digit: blueberry violet, light enough never to look like Obsidian Mist */
+  --pos: var(--linen);   /* weights that push a neuron up (on dark paper) */
+  --neg: #a68ed0;        /* weights that push it down: a lilac from the violet */
+  --surface: var(--sage);
+  --surface-2: #c0bba2;  /* sage with 32 % linen: panels and cards */
+  --line: #908976;       /* sage with 22 % violet */
+  --text: var(--violet); /* 7.1 : 1 on sage */
+  --text-2: #3a2e3f;     /* 5.4 : 1 on sage */
+  --text-3: #343d47;     /* a blue-grey, 4.6 : 1 on sage */
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-body: 'Space Grotesk', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
@@ -32,7 +37,7 @@
   --radius-pill: 999px;
   --gutter: clamp(16px, 4vw, 48px);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  color-scheme: dark;
+  color-scheme: light;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--surface); scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
@@ -44,8 +49,13 @@ button, input { font: inherit; color: inherit; }
 canvas { display: block; }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 2px; }
 [hidden] { display: none !important; }
+::selection { background: var(--violet); color: var(--linen); }
+/* digits stay black and white inside (the network reads them); on screen they are linen ink on dark paper:
+   Obsidian Mist for the clean digit (and the pad and the examples), Midnight Violet for the distorted one */
+#pad, .px--clean, .hcard--clean canvas, .thumb canvas { filter: url(#ink); }
+.px--typo, .hcard--typo canvas { filter: url(#ink-v); }
 body::before {
-  content: ''; position: fixed; inset: 0; z-index: 100; pointer-events: none; opacity: 0.05; mix-blend-mode: overlay;
+  content: ''; position: fixed; inset: 0; z-index: 100; pointer-events: none; opacity: 0.08; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .container { max-width: 1200px; margin: 0 auto; padding: 0 var(--gutter); }
@@ -85,8 +95,9 @@ body::before {
 .hero { position: relative; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; overflow: clip; border-bottom: 1px solid var(--line); }
 .hero__bg {
   position: absolute; inset: -12%; pointer-events: none;
-  background: radial-gradient(36% 44% at 28% 44%, color-mix(in srgb, var(--en) 30%, transparent), transparent 70%),
-              radial-gradient(36% 44% at 72% 58%, color-mix(in srgb, var(--pl) 26%, transparent), transparent 70%);
+  background: radial-gradient(36% 44% at 28% 44%, color-mix(in srgb, var(--linen) 34%, transparent), transparent 70%),
+              radial-gradient(36% 44% at 72% 58%, color-mix(in srgb, var(--learner) 16%, transparent), transparent 70%),
+              radial-gradient(30% 36% at 52% 88%, color-mix(in srgb, var(--obsidian) 14%, transparent), transparent 70%);
   filter: blur(24px); animation: drift 22s ease-in-out infinite alternate;
 }
 @keyframes drift { from { transform: translate3d(-2%, -1%, 0); } to { transform: translate3d(2%, 1.5%, 0) scale(1.06); } }
@@ -97,8 +108,8 @@ body::before {
 .hero__pair { display: flex; flex-wrap: wrap; gap: 16px; }
 .hcard { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; min-width: 260px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-m); background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
 .hcard canvas { width: 84px; height: 84px; image-rendering: pixelated; border-radius: 4px; }
-.hcard--clean canvas { box-shadow: 0 0 0 2px var(--native); }
-.hcard--typo canvas { box-shadow: 0 0 0 2px var(--learner); }
+.hcard--clean canvas { outline: 2px solid var(--native); outline-offset: 2px; }
+.hcard--typo canvas { outline: 2px solid var(--learner); outline-offset: 2px; }
 .hcard__says { color: var(--text); font: 500 20px/1.3 var(--font-display); }
 .hcard__says b { font-weight: 700; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; max-width: 980px; }
@@ -124,19 +135,19 @@ body::before {
 .lab > div { min-width: 0; }
 .hint { font-size: 14px; color: var(--text-3); margin-bottom: 10px; }
 .drawwrap { position: relative; width: 100%; max-width: 300px; }
-#pad { width: 100%; aspect-ratio: 1; background: #000; border: 1px solid var(--line); border-radius: var(--radius-m); touch-action: none; cursor: crosshair; }
-.pad__empty { position: absolute; inset: 0; display: grid; place-content: center; color: var(--text-3); font: 500 13px var(--font-mono); pointer-events: none; text-align: center; padding: 20px; }
+#pad { width: 100%; aspect-ratio: 1; background: var(--obsidian); border: 1px solid var(--line); border-radius: var(--radius-m); touch-action: none; cursor: crosshair; }
+.pad__empty { position: absolute; inset: 0; display: grid; place-content: center; color: var(--sky); font: 500 13px var(--font-mono); pointer-events: none; text-align: center; padding: 20px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 .thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-width: 300px; margin-top: 8px; }
-.thumb { padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #000; cursor: pointer; overflow: hidden; }
+.thumb { padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--obsidian); cursor: pointer; overflow: hidden; }
 .thumb canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
-.thumb[aria-pressed='true'] { border-color: var(--text); }
+.thumb[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 2px; }
 .sliders { display: grid; gap: 14px; }
 .sl { display: grid; gap: 4px; }
 .sl__top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--text); }
 .sl__top output { font: 500 13px var(--font-mono); color: var(--text-3); }
 .sl.is-on .sl__top output { color: var(--learner); }
-/* range: neutral track with a tick at 0; the thumb turns orange only when the typo is on */
+/* range: neutral track with a tick at 0; the thumb takes the distorted colour only when the distortion is on */
 .sl input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer; }
 .sl input[type='range']::-webkit-slider-runnable-track { height: 2px; background: var(--line); border-radius: 2px; }
 .sl input[type='range']::-moz-range-track { height: 2px; background: var(--line); border-radius: 2px; }
@@ -148,9 +159,9 @@ body::before {
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .pair figure { margin: 0; display: grid; gap: 8px; }
 .pair figcaption { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
-.px { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; background: #000; }
-.px--clean { box-shadow: 0 0 0 2px var(--native); }
-.px--typo { box-shadow: 0 0 0 2px var(--learner); }
+.px { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; background: var(--obsidian); }
+.px--clean { outline: 2px solid var(--native); outline-offset: 2px; }
+.px--typo { outline: 2px solid var(--learner); outline-offset: 2px; background: var(--violet); }
 .verdict { min-height: 3.2em; margin: 18px 0 10px; color: var(--text); font: 400 clamp(18px, 1.7vw, 22px)/1.4 var(--font-display); }
 .verdict b { font-weight: 700; }
 .verdict small { display: block; margin-top: 4px; font: 400 14px var(--font-body); color: var(--text-3); }
@@ -159,7 +170,7 @@ body::before {
 .bar__d { color: var(--text-3); text-align: center; }
 .bar.is-top .bar__d { color: var(--text); }
 .bar__tracks { display: grid; gap: 2px; }
-.bar__t { height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar__t { height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--line) 45%, transparent); overflow: hidden; }
 .bar__t span { display: block; height: 100%; border-radius: 4px; transition: width 160ms; }
 .bar__t--clean span { background: var(--native); }
 .bar__t--typo span { background: var(--learner); }
@@ -171,7 +182,8 @@ body::before {
 @media (min-width: 1000px) { .inside { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
 .grids { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-content: start; }
 .grid8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
-.nrn { aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); cursor: pointer; }
+.nrn { aspect-ratio: 1; padding: 0; border: 0; border-radius: 3px; background-color: var(--obsidian); cursor: pointer; }
+#g-typo .nrn { background-color: var(--violet); }
 .nrn.is-sel { outline: 2px solid var(--text); outline-offset: 1px; }
 .grids .label { margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
 .ndetail { display: grid; gap: 12px; }
@@ -181,12 +193,12 @@ body::before {
 .maps figure { margin: 0; display: grid; gap: 6px; align-content: start; }
 .maps figcaption { font-size: 13px; color: var(--text-2); line-height: 1.35; }
 .maps figcaption b { display: block; font: 500 15px var(--font-mono); color: var(--text); }
-.map { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; background: var(--surface-2); }
-.map--clean { box-shadow: 0 0 0 2px var(--native); }
-.map--typo { box-shadow: 0 0 0 2px var(--learner); }
+.map { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; background: var(--obsidian); }
+.map--clean { outline: 2px solid var(--native); outline-offset: 2px; }
+.map--typo { outline: 2px solid var(--learner); outline-offset: 2px; background: var(--violet); }
 .wlegend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-3); }
 .wlegend span { display: inline-flex; align-items: center; gap: 6px; }
-.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; box-shadow: inset 0 0 0 1px rgb(38 23 50 / 0.45); }
 
 /* charts */
 .multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
@@ -213,14 +225,30 @@ svg text { font: 400 10px var(--font-mono); fill: var(--text-3); }
 @media (min-width: 1000px) { .footer .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .footer p { text-align: justify; hyphens: auto; }
 .footer strong { color: var(--text); }
-pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #050505; color: var(--text); font: 400 12.5px/1.55 var(--font-mono); }
+pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--obsidian); color: var(--text); font: 400 12.5px/1.55 var(--font-mono); }
 .using { font: 500 13px var(--font-mono); color: var(--text-3); margin-top: 10px; }
-.using.is-err { color: #e0605a; }
+.using.is-err { color: #6b1f2b; }
 .sign { margin-top: 48px; font: 500 12px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
 @media (prefers-reduced-motion: reduce) { .hero__bg { animation: none; } * { transition: none !important; } }
     </style>
   </head>
   <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <filter id="ink" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="0.749" intercept="0.157" />
+          <feFuncG type="linear" slope="0.698" intercept="0.180" />
+          <feFuncB type="linear" slope="0.635" intercept="0.204" />
+        </feComponentTransfer>
+      </filter>
+      <filter id="ink-v" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="0.757" intercept="0.149" />
+          <feFuncG type="linear" slope="0.788" intercept="0.090" />
+          <feFuncB type="linear" slope="0.643" intercept="0.196" />
+        </feComponentTransfer>
+      </filter>
+    </svg>
     <header class="nav">
       <a class="nav__brand" href="#top" data-t="title">Lost in Handwriting</a>
       <nav class="nav__links" aria-label="Sections">
@@ -398,13 +426,13 @@ files.download('our_network.json')</code></pre>
       heroTypo: 'Moved {n} px to the right', heroSays: 'Network: <b>{d}</b> ({p})', heroGo: 'Open the lab',
       statArchSub: 'pixels in → hidden neurons (ReLU) → digits out (softmax)', statParamsSub: 'weights and biases, all learned from data', statAccSub: 'right on the 10,000 test digits it never saw in training',
       ch1: 'The lab', claim1: 'One digit, two versions.',
-      lead1: 'Write a digit, then distort it a little. Blue is always the clean version and orange the distorted one, as native and learner English are on my thesis pages.',
+      lead1: 'Write a digit, then distort it a little. Dark blue-grey is always the clean version and violet the distorted one, like native and learner English in my thesis.',
       s1: '1 · Write a digit', padEmpty: 'draw a digit here', clear: 'Clear', s1hint: 'Draw with the mouse or a finger, big and in the middle. Or take a real digit from the MNIST test set:', other: 'Other examples',
       s2: '2 · Distort it', reset: 'Remove all distortions',
       tshift: 'Move sideways', ttilt: 'Tilt', tpen: 'Pen width', tblur: 'Blur', tholes: 'Missing ink', tnoise: 'Stray ink',
       n0: 'no distortions', n1: '1 distortion', nN: '{n} distortions',
       s3: '3 · What the network says', clean: 'Clean', typoed: 'Distorted',
-      sees: 'What the network sees: 28 × 28 = 784 numbers from 0 (black) to 1 (white), exactly as in the notebook.',
+      sees: 'What the network sees: 28 × 28 = 784 numbers from 0 (no ink) to 1 (full ink), exactly as in the notebook.',
       probs: 'Probability of each digit (softmax)',
       vEmpty: 'Draw a digit, or pick one, to start.',
       vNoTypo: 'No distortions yet: the network reads a <b>{d}</b> ({p}). Now move a slider.',
@@ -423,7 +451,7 @@ files.download('our_network.json')</code></pre>
       legPos: 'positive weight: ink here makes it fire', legNeg: 'negative weight: ink here holds it back',
       nVotes: 'When this neuron fires, it votes most for {pos} and most against {neg} (its weights to the 10 outputs).',
       ch3: 'Breaking point', claim3: 'When does the network stop seeing a {d}?',
-      lead3: 'Each line moves one slider from end to end and keeps the others where they are now. Height: how sure the network is that this is a {d}. Orange dot: where the slider is now; blue dot: without that distortion.',
+      lead3: 'Each line moves one slider from end to end and keeps the others where they are now. Height: how sure the network is that this is a {d}. Violet dot: where the slider is now; blue-grey dot: without that distortion.',
       claim3none: 'When does the network stop seeing your digit?', lead3none: 'Draw a digit in the lab first.',
       below: 'below 50% from {x}', never: 'never below 50%', pNow: 'now {p}',
       ch4: '1,000 digits', claim4: 'Not just my handwriting.',
@@ -456,13 +484,13 @@ files.download('our_network.json')</code></pre>
       heroTypo: 'Przesunięta o {n} px w prawo', heroSays: 'Sieć: <b>{d}</b> ({p})', heroGo: 'Otwórz laboratorium',
       statArchSub: 'piksele na wejściu → neurony ukryte (ReLU) → cyfry na wyjściu (softmax)', statParamsSub: 'wag i biasów, wszystkie wyuczone z danych', statAccSub: 'poprawnie na 10 000 cyfr testowych, których nie widziała w treningu',
       ch1: 'Laboratorium', claim1: 'Jedna cyfra, dwie wersje.',
-      lead1: 'Napisz cyfrę, a potem lekko ją zakłóć. Niebieski to zawsze wersja czysta, a pomarańczowy wersja zakłócona, tak jak angielski rodzimy i angielski uczącego się na stronach mojej pracy.',
+      lead1: 'Napisz cyfrę, a potem lekko ją zakłóć. Ciemny szaroniebieski to zawsze wersja czysta, a fioletowy wersja zakłócona, tak jak angielski rodzimy i angielski uczącego się w mojej pracy.',
       s1: '1 · Napisz cyfrę', padEmpty: 'narysuj tu cyfrę', clear: 'Wyczyść', s1hint: 'Rysuj myszą albo palcem, dużo i na środku. Możesz też wziąć prawdziwą cyfrę ze zbioru testowego MNIST:', other: 'Inne przykłady',
       s2: '2 · Dodaj zakłócenia', reset: 'Usuń wszystkie zakłócenia',
       tshift: 'Przesunięcie w bok', ttilt: 'Pochylenie', tpen: 'Grubość pisaka', tblur: 'Rozmycie', tholes: 'Brakujący tusz', tnoise: 'Kleksy',
       n0: 'bez zakłóceń', n1: '1 zakłócenie', nN: '{n} {w}',
       s3: '3 · Co mówi sieć', clean: 'Czysta', typoed: 'Zakłócona',
-      sees: 'Co widzi sieć: 28 × 28 = 784 liczby od 0 (czarny) do 1 (biały), dokładnie jak w notebooku.',
+      sees: 'Co widzi sieć: 28 × 28 = 784 liczby od 0 (brak tuszu) do 1 (pełny tusz), dokładnie jak w notebooku.',
       probs: 'Prawdopodobieństwo każdej cyfry (softmax)',
       vEmpty: 'Narysuj cyfrę albo wybierz gotową, żeby zacząć.',
       vNoTypo: 'Na razie bez zakłóceń: sieć czyta <b>{d}</b> ({p}). Teraz przesuń suwak.',
@@ -481,7 +509,7 @@ files.download('our_network.json')</code></pre>
       legPos: 'waga dodatnia: tusz tutaj pobudza neuron', legNeg: 'waga ujemna: tusz tutaj go hamuje',
       nVotes: 'Gdy ten neuron się aktywuje, najmocniej głosuje za {pos}, a najmocniej przeciw {neg} (jego wagi do 10 wyjść).',
       ch3: 'Punkt krytyczny', claim3: 'Kiedy sieć przestaje widzieć {d}?',
-      lead3: 'Każda linia przesuwa jeden suwak od końca do końca, a pozostałe zostawia tam, gdzie są teraz. Wysokość: jak bardzo sieć jest pewna, że to {d}. Pomarańczowa kropka: obecne położenie suwaka; niebieska: bez tego zakłócenia.',
+      lead3: 'Każda linia przesuwa jeden suwak od końca do końca, a pozostałe zostawia tam, gdzie są teraz. Wysokość: jak bardzo sieć jest pewna, że to {d}. Fioletowa kropka: obecne położenie suwaka; szaroniebieska: bez tego zakłócenia.',
       claim3none: 'Kiedy sieć przestaje widzieć Twoją cyfrę?', lead3none: 'Najpierw narysuj cyfrę w laboratorium.',
       below: 'poniżej 50% od {x}', never: 'ani razu poniżej 50%', pNow: 'teraz {p}',
       ch4: '1000 cyfr', claim4: 'To nie tylko moje pismo.',
@@ -665,12 +693,12 @@ files.download('our_network.json')</code></pre>
     for (let i = 0; i < 784; i++) { const v = Math.round(Math.max(0, Math.min(1, a[i])) * 255); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
     ctx.putImageData(im, 0, 0);
   }
-  const POS = [25, 158, 112], NEG = [155, 111, 214], BG = [20, 20, 20];
-  function paintDiv(cv, vals, maxAbs) {
+  const POS = [231, 224, 214], NEG = [166, 142, 208], BG = [40, 46, 52], BG_V = [38, 23, 50]; // --pos, --neg, --obsidian, --violet
+  function paintDiv(cv, vals, maxAbs, bg = BG) {
     const ctx = cv.getContext('2d'), im = ctx.createImageData(28, 28);
     for (let i = 0; i < 784; i++) {
       const t = Math.min(1, Math.abs(vals[i]) / (maxAbs || 1)) ** 0.8, c = vals[i] >= 0 ? POS : NEG;
-      for (let k = 0; k < 3; k++) im.data[i * 4 + k] = Math.round(BG[k] + (c[k] - BG[k]) * t);
+      for (let k = 0; k < 3; k++) im.data[i * 4 + k] = Math.round(bg[k] + (c[k] - bg[k]) * t);
       im.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(im, 0, 0);
@@ -756,15 +784,15 @@ files.download('our_network.json')</code></pre>
     if (!S.picked) S.sel = best;
     const j = S.sel;
     const lab = (v) => `${(v / mx).toFixed(2)}`;
-    gc.forEach((b, k) => { b.style.background = `rgba(57,135,229,${(0.06 + 0.94 * c.h[k] / mx).toFixed(3)})`; b.classList.toggle('is-sel', k === j); b.title = `#${k}: ${c.h[k].toFixed(2)}`; b.setAttribute('aria-label', `Neuron ${k}, clean ${lab(c.h[k])}`); });
-    gt.forEach((b, k) => { b.style.background = `rgba(217,89,38,${(0.06 + 0.94 * t.h[k] / mx).toFixed(3)})`; b.classList.toggle('is-sel', k === j); b.title = `#${k}: ${t.h[k].toFixed(2)}`; b.setAttribute('aria-label', `Neuron ${k}, distorted ${lab(t.h[k])}`); });
+    gc.forEach((b, k) => { b.style.backgroundImage = `linear-gradient(rgba(231,224,214,${(0.94 * c.h[k] / mx).toFixed(3)}) 0 0)`; b.classList.toggle('is-sel', k === j); b.title = `#${k}: ${c.h[k].toFixed(2)}`; b.setAttribute('aria-label', `Neuron ${k}, clean ${lab(c.h[k])}`); });
+    gt.forEach((b, k) => { b.style.backgroundImage = `linear-gradient(rgba(231,224,214,${(0.94 * t.h[k] / mx).toFixed(3)}) 0 0)`; b.classList.toggle('is-sel', k === j); b.title = `#${k}: ${t.h[k].toFixed(2)}`; b.setAttribute('aria-label', `Neuron ${k}, distorted ${lab(t.h[k])}`); });
     $('#changed').textContent = tr('changed', { n: nChanged });
     $('#n-title').innerHTML = `${tr('nTitle', { j })} <small>· ${tr(S.picked ? 'nPicked' : 'nAuto')}</small>`;
     $('#n-auto').hidden = !S.picked;
     const w = new Float32Array(784), cc = new Float32Array(784), ct = new Float32Array(784);
     let mw = 0, mc = 0;
     for (let i = 0; i < 784; i++) { w[i] = NET.W1[i * 64 + j]; cc[i] = S.clean[i] * w[i]; ct[i] = LIVE.typo[i] * w[i]; mw = Math.max(mw, Math.abs(w[i])); mc = Math.max(mc, Math.abs(cc[i]), Math.abs(ct[i])); }
-    paintDiv($('#m-w'), w, mw); paintDiv($('#m-c'), cc, mc); paintDiv($('#m-t'), ct, mc);
+    paintDiv($('#m-w'), w, mw); paintDiv($('#m-c'), cc, mc); paintDiv($('#m-t'), ct, mc, BG_V);
     $('#n-c').innerHTML = tr('nSum', { s: num(c.pre[j], 2), a: num(c.h[j], 2) });
     $('#n-t').innerHTML = tr('nSum', { s: num(t.pre[j], 2), a: num(t.h[j], 2) });
     const out = [...Array(10).keys()].map((k) => [k, NET.W2[j * 10 + k]]).sort((a, b) => b[1] - a[1]);

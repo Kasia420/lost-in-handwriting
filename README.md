@@ -14,7 +14,7 @@ anywhere. English/Polish switch top right.
 
 1. **The lab.** Draw a digit (or pick a real MNIST test digit), distort it with six sliders (move
    sideways, tilt, pen width, blur, missing ink, stray ink), compare the 28 × 28 inputs and the 10
-   softmax probabilities, clean (blue) vs distorted (orange).
+   softmax probabilities, clean (dark blue-grey) vs distorted (violet), on a sage ground.
 2. **Inside.** The 64 hidden ReLU neurons for both versions; click one to see its 784 weights as a
    28 × 28 map and ink × weights for each version (why its activation changed), plus which outputs it
    votes for.
@@ -52,7 +52,7 @@ Rebuild after editing the page: `python3 build_page.py`. Retrain: `python train_
 ## Showing it in class (about 2 minutes)
 
 1. Hero: the notebook's own test seven, moved 4 px to the right, is read as a 5 (94 %).
-2. Lab: draw a digit, move "Move sideways" slowly; watch the orange bars and the verdict flip.
+2. Lab: draw a digit, move "Move sideways" slowly; watch the violet bars and the verdict flip.
 3. Inside: the auto-selected neuron. Its weights are tied to pixel positions, so the shifted ink
    lands on different weights. That is the point of a dense network: no idea of shape.
 4. 1,000 digits: a 3 px shift drops accuracy from 97 % to about 53 %; blur barely matters; accuracy
