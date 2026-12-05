@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#aea989" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..600&family=Space+Grotesk:wght@300..700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Jost:wght@300..600&family=Tenor+Sans&display=swap" />
     <!-- Built from page_template.html by build_page.py. Colours: Dry Sage ground; Midnight Violet, blueberry violet and Obsidian Mist for everything on it. -->
     <style>
 :root {
@@ -28,12 +28,12 @@
   --line: #908976;       /* sage with 22 % violet */
   --text: var(--violet); /* 7.1 : 1 on sage */
   --text-2: #3a2e3f;     /* 5.4 : 1 on sage */
-  --text-3: #343d47;     /* a blue-grey, 4.6 : 1 on sage */
-  --font-display: 'Space Grotesk', system-ui, sans-serif;
-  --font-body: 'Space Grotesk', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  --radius-m: 10px;
-  --radius-l: 14px;
+  --text-3: #2f3740;     /* a blue-grey, 5.1 : 1 on sage, 4.7 : 1 where the gradient is darkest */
+  --font-display: 'Tenor Sans', 'Optima', Candara, sans-serif; /* titles: the light, flared sans of the palette boards */
+  --font-body: 'Jost', 'Futura', system-ui, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, Menlo, monospace;      /* numbers */
+  --radius-m: 8px;
+  --radius-l: 12px;
   --radius-pill: 999px;
   --gutter: clamp(16px, 4vw, 48px);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -41,8 +41,19 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--surface); scroll-padding-top: 72px; -webkit-text-size-adjust: 100%; }
-body { margin: 0; color: var(--text-2); font: 400 16px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { margin: 0; color: var(--text); font-weight: 600; text-wrap: balance; }
+/* the gradient behind the whole page: linen light, lilac and smoky blue hazes, a little Aged Sage in the corner.
+   They are about as light as the sage, so the dark text keeps its contrast (4.7 : 1 or more) everywhere. */
+.atmos {
+  position: fixed; inset: -18vmax; z-index: -1; pointer-events: none;
+  background: radial-gradient(42vmax 34vmax at 24% 20%, rgb(231 224 214 / 0.55), transparent 70%),
+              radial-gradient(44vmax 40vmax at 84% 30%, rgb(182 163 200 / 0.6), transparent 70%),
+              radial-gradient(42vmax 36vmax at 16% 80%, rgb(145 158 166 / 0.45), transparent 70%),
+              radial-gradient(32vmax 28vmax at 92% 94%, rgb(129 119 94 / 0.35), transparent 70%);
+  animation: atmos 40s ease-in-out infinite alternate;
+}
+@keyframes atmos { from { transform: translate3d(-3%, -2%, 0); } to { transform: translate3d(3%, 2.5%, 0) scale(1.08); } }
+body { margin: 0; color: var(--text-2); font: 400 17px/1.62 var(--font-body); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; color: var(--text); font-weight: 500; text-wrap: balance; }
 p { margin: 0 0 1em; text-wrap: pretty; }
 a { color: var(--text); text-underline-offset: 3px; }
 button, input { font: inherit; color: inherit; }
@@ -52,15 +63,15 @@ canvas { display: block; }
 ::selection { background: var(--violet); color: var(--linen); }
 /* digits stay black and white inside (the network reads them); on screen they are linen ink on dark paper:
    Obsidian Mist for the clean digit (and the pad and the examples), Midnight Violet for the distorted one */
-#pad, .px--clean, .hcard--clean canvas, .thumb canvas { filter: url(#ink); }
-.px--typo, .hcard--typo canvas { filter: url(#ink-v); }
+#pad, .px--clean, .thumb canvas { filter: url(#ink); }
+.px--typo { filter: url(#ink-v); }
 body::before {
   content: ''; position: fixed; inset: 0; z-index: 100; pointer-events: none; opacity: 0.08; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-.container { max-width: 1200px; margin: 0 auto; padding: 0 var(--gutter); }
-.display { font-family: var(--font-display); font-weight: 300; text-transform: uppercase; letter-spacing: 0.04em; line-height: 0.95; color: var(--text); }
-.label { font: 500 12px/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--text-3); }
+.container { max-width: 1320px; margin: 0 auto; padding: 0 var(--gutter); }
+.display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.005em; line-height: 1; color: var(--text); }
+.label { font: 500 11.5px/1.4 var(--font-body); text-transform: uppercase; letter-spacing: 0.2em; color: var(--text-3); }
 .key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .key--clean { background: var(--native); }
 .key--typo { background: var(--learner); }
@@ -71,11 +82,11 @@ body::before {
   padding: 12px var(--gutter); background: color-mix(in srgb, var(--surface) 82%, transparent);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
-.nav__brand { flex: 1; color: var(--text); font: 500 12px/1 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
+.nav__brand { flex: 1; color: var(--text); font: 400 17px/1 var(--font-display); letter-spacing: 0.01em; text-decoration: none; white-space: nowrap; }
 .nav__links { display: flex; align-items: center; gap: 2px; }
 .nav__link {
   padding: 8px 10px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-2);
-  font: 500 11px/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; cursor: pointer;
+  font: 500 11.5px/1 var(--font-body); letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none; cursor: pointer;
 }
 .nav__link:hover { color: var(--text); }
 .nav__lang { min-width: 3.2em; border: 1px solid var(--line); }
@@ -84,50 +95,82 @@ body::before {
 /* buttons */
 .btn {
   display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid var(--text); border-radius: var(--radius-pill);
-  background: var(--text); color: var(--surface); font: 500 12px/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase;
+  background: var(--text); color: var(--linen); font: 500 12px/1 var(--font-body); letter-spacing: 0.16em; text-transform: uppercase;
   text-decoration: none; cursor: pointer; transition: transform 200ms var(--ease-out);
 }
 .btn:hover { transform: translateY(-1px); }
 .btn--ghost { background: transparent; color: var(--text); }
 .btn--small { padding: 7px 12px; font-size: 11px; }
+.btn:not(.btn--ghost) { box-shadow: 0 14px 30px -16px rgb(38 23 50 / 0.7); }
 
-/* hero */
-.hero { position: relative; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; overflow: clip; border-bottom: 1px solid var(--line); }
+/* hero: the text on the left; on the right the same digit twice, as two overlapping colour swatches
+   (Obsidian Mist = clean, Midnight Violet = distorted), the digit's paper the same colour as its card */
+.hero { position: relative; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; overflow: clip; }
 .hero__bg {
   position: absolute; inset: -12%; pointer-events: none;
-  background: radial-gradient(36% 44% at 28% 44%, color-mix(in srgb, var(--linen) 34%, transparent), transparent 70%),
-              radial-gradient(36% 44% at 72% 58%, color-mix(in srgb, var(--learner) 16%, transparent), transparent 70%),
-              radial-gradient(30% 36% at 52% 88%, color-mix(in srgb, var(--obsidian) 14%, transparent), transparent 70%);
+  background: radial-gradient(34% 40% at 22% 40%, rgb(231 224 214 / 0.45), transparent 70%),
+              radial-gradient(30% 40% at 78% 50%, rgb(182 163 200 / 0.5), transparent 70%);
   filter: blur(24px); animation: drift 22s ease-in-out infinite alternate;
 }
 @keyframes drift { from { transform: translate3d(-2%, -1%, 0); } to { transform: translate3d(2%, 1.5%, 0) scale(1.06); } }
-.hero__inner { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 112px 72px; width: 100%; min-width: 0; }
-.hero__title { font-size: clamp(36px, 9vw, 128px); max-width: 12ch; }
-.hero__q { max-width: 34ch; margin: 0; color: var(--text); font: 300 clamp(22px, 2.4vw, 32px)/1.25 var(--font-display); }
-.hero__lead { max-width: 62ch; font-size: clamp(16px, 1.4vw, 19px); text-align: justify; hyphens: auto; }
-.hero__pair { display: flex; flex-wrap: wrap; gap: 16px; }
-.hcard { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; min-width: 260px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-m); background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
-.hcard canvas { width: 84px; height: 84px; image-rendering: pixelated; border-radius: 4px; }
-.hcard--clean canvas { outline: 2px solid var(--native); outline-offset: 2px; }
-.hcard--typo canvas { outline: 2px solid var(--learner); outline-offset: 2px; }
-.hcard__says { color: var(--text); font: 500 20px/1.3 var(--font-display); }
-.hcard__says b { font-weight: 700; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; max-width: 980px; }
-.stat { display: grid; gap: 6px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-l); background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
-.stat__v { color: var(--text); font: 600 32px/1 var(--font-display); letter-spacing: -0.02em; }
-.stat__s { font-size: 13px; color: var(--text-3); }
+.hero__inner { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; padding-block: 120px 80px; width: 100%; min-width: 0; }
+.hero__text { display: grid; gap: 26px; min-width: 0; align-content: center; }
+.hero__title { font-size: clamp(44px, 7.4vw, 118px); max-width: 9ch; line-height: 0.98; }
+.hero__q { max-width: 30ch; margin: 0; color: var(--text); font: 400 clamp(22px, 2.2vw, 30px)/1.25 var(--font-display); }
+.hero__lead { max-width: 58ch; margin: 0; font-size: clamp(16px, 1.3vw, 18.5px); text-align: justify; hyphens: auto; }
+.hero__side { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.hero__side::before {
+  content: ''; position: absolute; inset: -20% -10%; z-index: -1; pointer-events: none; filter: blur(30px);
+  background: radial-gradient(closest-side at 62% 58%, rgb(86 55 122 / 0.42), transparent),
+              radial-gradient(closest-side at 30% 30%, rgb(40 46 52 / 0.3), transparent);
+}
+.swatch {
+  margin: 0; display: grid; gap: 14px; padding: clamp(14px, 1.8vw, 26px); border-radius: 4px; color: var(--linen);
+  box-shadow: 0 46px 80px -40px rgb(38 23 50 / 0.75), inset 0 1px 0 rgb(231 224 214 / 0.08);
+}
+.swatch--clean { background: var(--obsidian); }
+.swatch--typo { background: var(--violet); }
+.swatch canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
+.swatch--clean canvas { filter: url(#ink); }
+.swatch--typo canvas { filter: url(#ink-v); }
+.swatch--clean .label { color: var(--sky); }
+.swatch--typo .label { color: var(--neg); }
+.swatch__says { font: 400 clamp(17px, 1.6vw, 24px)/1.25 var(--font-display); }
+.swatch__says b { font-weight: 400; }
+@media (min-width: 1000px) {
+  .hero__inner { grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); column-gap: clamp(48px, 6vw, 112px); align-items: center; }
+  .hero__side { display: block; height: clamp(500px, 46vw, 640px); }
+  .swatch { position: absolute; width: 60%; }
+  .swatch--clean { left: 0; top: 0; }
+  .swatch--typo { right: 0; bottom: 0; }
+}
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, max-content)); gap: 8px 40px; }
+.stat { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.stat__v { color: var(--text); font: 400 clamp(22px, 2vw, 28px)/1.05 var(--font-display); white-space: nowrap; }
+.stat__s { max-width: 22ch; font-size: 13.5px; line-height: 1.4; color: var(--text-3); }
 
 /* chapters */
-.chapter { position: relative; padding: clamp(80px, 12vh, 140px) 0; border-top: 1px solid var(--line); }
+.chapter { position: relative; padding: clamp(80px, 12vh, 140px) 0; border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
 .chapter:first-of-type { border-top: 0; }
-.chapter__head { display: flex; align-items: baseline; gap: 24px; margin-bottom: 40px; }
-.chapter__no { flex: none; color: var(--text-3); font: 400 14px/1 var(--font-mono); letter-spacing: 0.1em; }
-.chapter__title { font-size: clamp(36px, 6vw, 88px); }
-.claim { margin: 0 0 20px; max-width: 28ch; color: var(--text); font: 300 clamp(26px, 3.2vw, 44px)/1.12 var(--font-display); letter-spacing: -0.01em; }
-.lead { max-width: 66ch; font-size: clamp(16px, 1.4vw, 19px); line-height: 1.6; text-align: justify; hyphens: auto; }
+.chapter__intro { display: grid; gap: 28px; }
+.chapter__head { display: flex; align-items: baseline; gap: 24px; }
+.chapter__text { min-width: 0; }
+@media (min-width: 1100px) {
+  .chapter__intro { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(48px, 6vw, 112px); align-items: start; }
+  .chapter__head { flex-direction: column; gap: 18px; }
+  .chapter__text { padding-top: 34px; }
+}
+.chapter__no { flex: none; color: var(--text-3); font: 400 17px/1 var(--font-display); letter-spacing: 0.08em; }
+.chapter__title { font-size: clamp(40px, 5.6vw, 92px); }
+.claim { margin: 0 0 22px; max-width: 26ch; color: var(--text); font: 400 clamp(25px, 2.6vw, 38px)/1.16 var(--font-display); }
+.lead { max-width: 62ch; font-size: clamp(16px, 1.3vw, 18.5px); line-height: 1.62; text-align: justify; hyphens: auto; }
 .note { max-width: 78ch; margin-top: 16px; font-size: 14px; color: var(--text-3); }
-.panel { margin-top: 40px; padding: clamp(16px, 2.6vw, 30px); border: 1px solid var(--line); border-radius: var(--radius-l); background: color-mix(in srgb, var(--surface-2) 78%, transparent); }
-.subhead { margin: 0 0 14px; color: var(--text); font: 600 17px/1.3 var(--font-body); }
+/* panels: a veil of linen over the gradient, so it shows through, lifted by a soft violet shadow */
+.panel {
+  margin-top: 56px; padding: clamp(16px, 2.6vw, 34px); border: 1px solid rgb(231 224 214 / 0.5); border-radius: var(--radius-l);
+  background: rgb(231 224 214 / 0.34); box-shadow: 0 40px 80px -50px rgb(38 23 50 / 0.5);
+}
+.subhead { margin: 0 0 14px; color: var(--text); font: 500 18px/1.3 var(--font-body); }
 
 /* lab */
 .lab { display: grid; gap: 32px; }
@@ -163,7 +206,7 @@ body::before {
 .px--clean { outline: 2px solid var(--native); outline-offset: 2px; }
 .px--typo { outline: 2px solid var(--learner); outline-offset: 2px; background: var(--violet); }
 .verdict { min-height: 3.2em; margin: 18px 0 10px; color: var(--text); font: 400 clamp(18px, 1.7vw, 22px)/1.4 var(--font-display); }
-.verdict b { font-weight: 700; }
+.verdict b { font-weight: 400; font-size: 1.18em; }
 .verdict small { display: block; margin-top: 4px; font: 400 14px var(--font-body); color: var(--text-3); }
 .bars { display: grid; gap: 5px; }
 .bar { display: grid; grid-template-columns: 18px 1fr 92px; gap: 10px; align-items: center; font: 500 13px var(--font-mono); }
@@ -187,7 +230,7 @@ body::before {
 .nrn.is-sel { outline: 2px solid var(--text); outline-offset: 1px; }
 .grids .label { margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
 .ndetail { display: grid; gap: 12px; }
-.ntitle { color: var(--text); font: 600 18px/1.3 var(--font-body); }
+.ntitle { color: var(--text); font: 500 19px/1.3 var(--font-body); }
 .ntitle small { font-weight: 400; color: var(--text-3); font-size: 14px; }
 .maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .maps figure { margin: 0; display: grid; gap: 6px; align-content: start; }
@@ -201,9 +244,11 @@ body::before {
 .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; box-shadow: inset 0 0 0 1px rgb(38 23 50 / 0.45); }
 
 /* charts */
-.multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.multiples { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px 28px; }
+@media (min-width: 600px) { .multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 960px) { .multiples { grid-template-columns: repeat(3, minmax(0, 1fr)); } } /* six charts: always full rows */
 .mchart { display: grid; gap: 4px; }
-.mchart__t { display: flex; justify-content: space-between; gap: 8px; color: var(--text); font: 600 15px/1.3 var(--font-body); }
+.mchart__t { display: flex; justify-content: space-between; gap: 8px; color: var(--text); font: 500 16px/1.3 var(--font-body); }
 .mchart__t small { font: 500 12px var(--font-mono); color: var(--text-3); }
 .mchart__c { font: 400 12px var(--font-mono); color: var(--text-3); }
 .mchart svg { width: 100%; height: auto; overflow: visible; }
@@ -212,27 +257,31 @@ svg text { font: 400 10px var(--font-mono); fill: var(--text-3); }
 .status { font: 500 13px var(--font-mono); color: var(--text-3); margin-bottom: 16px; }
 .progress { height: 2px; background: var(--line); margin-bottom: 18px; overflow: hidden; border-radius: 2px; }
 .progress span { display: block; height: 100%; width: 0; background: var(--text); transition: width 120ms; }
-.density { max-width: 640px; }
+.densrow { display: grid; gap: 8px 56px; margin-top: 56px; padding-top: 40px; border-top: 1px solid rgb(231 224 214 / 0.5); }
+@media (min-width: 1000px) { .densrow { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); align-items: center; } }
+.density { max-width: 720px; min-width: 0; }
 
 /* lessons + footer */
-.lessons { display: grid; gap: 18px; max-width: 72ch; margin: 0; padding: 0; list-style: none; counter-reset: l; }
-.lessons li { position: relative; padding-left: 48px; font-size: 18px; line-height: 1.65; text-align: justify; hyphens: auto; }
-.lessons li::before { counter-increment: l; content: '0' counter(l); position: absolute; left: 0; top: 4px; font: 400 13px var(--font-mono); color: var(--text-3); }
+.lessons { display: grid; gap: 22px 64px; max-width: 72ch; margin: 56px 0 0; padding: 0; list-style: none; counter-reset: l; }
+@media (min-width: 1000px) { .lessons { grid-template-columns: 1fr 1fr; max-width: none; } }
+.lessons li { position: relative; padding-left: 48px; font-size: 17.5px; line-height: 1.65; text-align: justify; hyphens: auto; }
+.lessons li::before { counter-increment: l; content: '0' counter(l); position: absolute; left: 0; top: 3px; font: 400 16px var(--font-display); color: var(--text-3); }
 .lessons strong { color: var(--text); }
-.footer { padding: 72px 0 96px; border-top: 1px solid var(--line); font-size: 15px; }
+.footer { padding: 72px 0 96px; border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); font-size: 15.5px; }
 .footer .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
 .footer .cols > div, .inside > div { min-width: 0; }
 @media (min-width: 1000px) { .footer .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .footer p { text-align: justify; hyphens: auto; }
 .footer strong { color: var(--text); }
-pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--obsidian); color: var(--text); font: 400 12.5px/1.55 var(--font-mono); }
+pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--obsidian); color: var(--linen); font: 400 12.5px/1.55 var(--font-mono); }
 .using { font: 500 13px var(--font-mono); color: var(--text-3); margin-top: 10px; }
 .using.is-err { color: #6b1f2b; }
 .sign { margin-top: 48px; font: 500 12px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
-@media (prefers-reduced-motion: reduce) { .hero__bg { animation: none; } * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .hero__bg, .atmos { animation: none; } * { transition: none !important; } }
     </style>
   </head>
   <body>
+    <div class="atmos" aria-hidden="true"></div>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
       <filter id="ink" color-interpolation-filters="sRGB">
         <feComponentTransfer>
@@ -265,28 +314,34 @@ pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid va
       <section class="hero" id="top">
         <div class="hero__bg" aria-hidden="true"></div>
         <div class="container hero__inner">
-          <span class="label" data-t="kicker">2MA LMT · Artificial Intelligence · Classes 7–8</span>
-          <h1 class="display hero__title" data-t="title">Lost in Handwriting</h1>
-          <p class="hero__q" data-t="heroQ"></p>
-          <p class="hero__lead" data-t="heroLead"></p>
-          <div class="hero__pair">
-            <div class="hcard hcard--clean"><canvas id="h-clean" width="28" height="28"></canvas><div><div class="label" data-t="clean">Clean</div><div class="hcard__says" id="h-clean-says">…</div></div></div>
-            <div class="hcard hcard--typo"><canvas id="h-typo" width="28" height="28"></canvas><div><div class="label" id="h-typo-label">…</div><div class="hcard__says" id="h-typo-says">…</div></div></div>
+          <div class="hero__text">
+            <span class="label" data-t="kicker">2MA LMT · Artificial Intelligence · Classes 7–8</span>
+            <h1 class="display hero__title" data-t="title">Lost in Handwriting</h1>
+            <p class="hero__q" data-t="heroQ"></p>
+            <p class="hero__lead" data-t="heroLead"></p>
+            <div class="stats">
+              <div class="stat"><span class="stat__v">784 → 64 → 10</span><span class="stat__s" data-t="statArchSub"></span></div>
+              <div class="stat"><span class="stat__v" id="st-params">50,890</span><span class="stat__s" data-t="statParamsSub"></span></div>
+              <div class="stat"><span class="stat__v" id="st-acc">…</span><span class="stat__s" data-t="statAccSub"></span></div>
+            </div>
+            <div><a class="btn" href="#lab" data-t="heroGo">Open the lab</a></div>
           </div>
-          <div class="stats">
-            <div class="stat"><span class="stat__v">784 → 64 → 10</span><span class="stat__s" data-t="statArchSub"></span></div>
-            <div class="stat"><span class="stat__v" id="st-params">50,890</span><span class="stat__s" data-t="statParamsSub"></span></div>
-            <div class="stat"><span class="stat__v" id="st-acc">…</span><span class="stat__s" data-t="statAccSub"></span></div>
+          <div class="hero__side">
+            <figure class="swatch swatch--clean"><span class="label" data-t="clean">Clean</span><canvas id="h-clean" width="28" height="28"></canvas><figcaption class="swatch__says" id="h-clean-says">…</figcaption></figure>
+            <figure class="swatch swatch--typo"><span class="label" id="h-typo-label">…</span><canvas id="h-typo" width="28" height="28"></canvas><figcaption class="swatch__says" id="h-typo-says">…</figcaption></figure>
           </div>
-          <div><a class="btn" href="#lab" data-t="heroGo">Open the lab</a></div>
         </div>
       </section>
 
       <section class="chapter" id="lab">
         <div class="container">
-          <header class="chapter__head"><span class="chapter__no">01</span><h2 class="display chapter__title" data-t="ch1">The lab</h2></header>
-          <p class="claim" data-t="claim1"></p>
-          <p class="lead" data-t="lead1"></p>
+          <div class="chapter__intro">
+              <header class="chapter__head"><span class="chapter__no">01</span><h2 class="display chapter__title" data-t="ch1">The lab</h2></header>
+            <div class="chapter__text">
+              <p class="claim" data-t="claim1"></p>
+              <p class="lead" data-t="lead1"></p>
+            </div>
+          </div>
           <div class="panel lab">
             <div>
               <h3 class="subhead" data-t="s1"></h3>
@@ -321,9 +376,13 @@ pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid va
 
       <section class="chapter" id="inside">
         <div class="container">
-          <header class="chapter__head"><span class="chapter__no">02</span><h2 class="display chapter__title" data-t="ch2">Inside</h2></header>
-          <p class="claim" data-t="claim2"></p>
-          <p class="lead" data-t="lead2"></p>
+          <div class="chapter__intro">
+              <header class="chapter__head"><span class="chapter__no">02</span><h2 class="display chapter__title" data-t="ch2">Inside</h2></header>
+            <div class="chapter__text">
+              <p class="claim" data-t="claim2"></p>
+              <p class="lead" data-t="lead2"></p>
+            </div>
+          </div>
           <div class="panel inside">
             <div>
               <div class="grids">
@@ -349,33 +408,46 @@ pre { margin: 12px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid va
 
       <section class="chapter" id="break">
         <div class="container">
-          <header class="chapter__head"><span class="chapter__no">03</span><h2 class="display chapter__title" data-t="ch3">Breaking point</h2></header>
-          <p class="claim" id="claim3"></p>
-          <p class="lead" id="lead3"></p>
+          <div class="chapter__intro">
+              <header class="chapter__head"><span class="chapter__no">03</span><h2 class="display chapter__title" data-t="ch3">Breaking point</h2></header>
+            <div class="chapter__text">
+              <p class="claim" id="claim3"></p>
+              <p class="lead" id="lead3"></p>
+            </div>
+          </div>
           <div class="panel"><div class="multiples" id="spark"></div></div>
         </div>
       </section>
 
       <section class="chapter" id="test">
         <div class="container">
-          <header class="chapter__head"><span class="chapter__no">04</span><h2 class="display chapter__title" data-t="ch4">1,000 digits</h2></header>
-          <p class="claim" data-t="claim4"></p>
-          <p class="lead" data-t="lead4"></p>
+          <div class="chapter__intro">
+              <header class="chapter__head"><span class="chapter__no">04</span><h2 class="display chapter__title" data-t="ch4">1,000 digits</h2></header>
+            <div class="chapter__text">
+              <p class="claim" data-t="claim4"></p>
+              <p class="lead" data-t="lead4"></p>
+            </div>
+          </div>
           <div class="panel">
             <div class="progress" id="t-prog"><span></span></div>
             <p class="status" id="t-status"></p>
             <div class="multiples" id="t-mult"></div>
-            <h3 class="subhead" style="margin-top:48px" data-t="dens"></h3>
-            <p class="lead" style="font-size:16px" data-t="densLead"></p>
-            <div class="density" id="t-dens"></div>
+            <div class="densrow">
+              <div><h3 class="subhead" data-t="dens"></h3><p class="lead" style="font-size:16px" data-t="densLead"></p></div>
+              <div class="density" id="t-dens"></div>
+            </div>
           </div>
         </div>
       </section>
 
       <section class="chapter" id="lessons">
         <div class="container">
-          <header class="chapter__head"><span class="chapter__no">05</span><h2 class="display chapter__title" data-t="ch5">Lessons</h2></header>
-          <p class="claim" data-t="claim5"></p>
+          <div class="chapter__intro">
+              <header class="chapter__head"><span class="chapter__no">05</span><h2 class="display chapter__title" data-t="ch5">Lessons</h2></header>
+            <div class="chapter__text">
+              <p class="claim" data-t="claim5"></p>
+            </div>
+          </div>
           <ol class="lessons" id="lessons-list"></ol>
         </div>
       </section>
